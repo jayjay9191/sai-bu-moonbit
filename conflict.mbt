@@ -244,29 +244,30 @@ pub fn detect_conflicts(
 ///|
 /// 同一天有 2 个及以上截止的日期（按 deadline_date 分组）。
 /// 平台上架目标无截止（deadline_date 为空），不参与撞期。
-pub fn collision_dates(competitions : Array[Competition]) -> Array[String] {
-  let result : Array[String] = []
-  let seen : Array[String] = []
-  for i in 0..<competitions.length() {
-    let date = competitions[i].deadline_date
-    if date == "" {
+fn collision_groups(
+  competitions : Array[Competition],
+) -> Array[(String, Array[String])] {
+  let groups : Array[(String, Array[String])] = []
+  let by_date : Map[String, Array[String]] = Map([])
+  for row in competitions {
+    let date = row.deadline_date
+    if !is_valid_date(date) {
       continue
     }
-    if contains_string(seen, date) {
-      continue
-    }
-    seen.push(date)
-    let mut count = 0
-    for j in 0..<competitions.length() {
-      if competitions[j].deadline_date == date {
-        count = count + 1
-      }
-    }
-    if count > 1 {
-      result.push(date)
+    if by_date.get(date) is Some(names) {
+      names.push(row.name)
+    } else {
+      let names = [row.name]
+      by_date[date] = names
+      groups.push((date, names))
     }
   }
-  result
+  groups.filter(pair => pair.1.length() > 1)
+}
+
+///|
+pub fn collision_dates(competitions : Array[Competition]) -> Array[String] {
+  collision_groups(competitions).map(pair => pair.0)
 }
 
 ///|
@@ -274,17 +275,9 @@ pub fn collision_dates(competitions : Array[Competition]) -> Array[String] {
 pub fn collision_conflicts(
   competitions : Array[Competition],
 ) -> Array[Conflict] {
-  let result : Array[Conflict] = []
-  let dates = collision_dates(competitions)
-  for d in 0..<dates.length() {
-    let date = dates[d]
-    let names : Array[String] = []
-    for i in 0..<competitions.length() {
-      if competitions[i].deadline_date == date {
-        names.push(competitions[i].name)
-      }
-    }
-    result.push({
+  collision_groups(competitions).map(pair => {
+    let (date, names) = pair
+    {
       level: "P1",
       competition: "多比赛",
       work: "",
@@ -293,9 +286,8 @@ pub fn collision_conflicts(
       "：共 " +
       "\{names.length()} 个比赛撞期——" +
       join_strings(names, "、"),
-    })
-  }
-  result
+    }
+  })
 }
 
 ///|

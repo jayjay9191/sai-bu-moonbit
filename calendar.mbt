@@ -35,7 +35,7 @@ fn explicit_stage_date(segment : String) -> String? {
     !suffix.contains("暂定") &&
     (
       suffix.is_empty() ||
-      suffix.has_prefix(" ") ||
+      (suffix.iter().next() is Some(c) && c.is_whitespace()) ||
       suffix.has_prefix("（") ||
       suffix.has_prefix("(")
     ) {

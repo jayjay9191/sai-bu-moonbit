@@ -469,6 +469,34 @@ test "calendar preserves verified stages separated by a full-width slash" {
 }
 
 ///|
+test "calendar accepts tabs and ideographic spaces after an explicit date" {
+  let staged = {
+    ..order_fixture("跨阶段"),
+    deadline: "2026-12-01　报名／2026-12-09\t提交",
+  }
+  let output = deadline_calendar([staged], "2026-12-02")
+  assert_true(output.contains("DTSTART;VALUE=DATE:20261209"))
+  assert_eq(output.split("BEGIN:VEVENT").to_array().length(), 2)
+}
+
+///|
+test "collision grouping ignores invalid dates and preserves first appearance" {
+  let rows = [
+    order_fixture("A"),
+    { ..order_fixture("B"), deadline_date: "2026-12-02", },
+    { ..order_fixture("C"), deadline_date: "2026-12-02", },
+    order_fixture("D"),
+    { ..order_fixture("E"), deadline_date: "2026-11-31", },
+    { ..order_fixture("F"), deadline_date: "2026-11-31", },
+  ]
+  assert_eq(collision_dates(rows), ["2026-12-01", "2026-12-02"])
+  let conflicts = collision_conflicts(rows)
+  assert_eq(conflicts.length(), 2)
+  assert_true(conflicts[0].message.contains("A、D"))
+  assert_true(conflicts[1].message.contains("B、C"))
+}
+
+///|
 test "calendar horizon includes the start and excludes the first day outside the window" {
   let staged = {
     ..order_fixture("Demo"),

@@ -215,6 +215,18 @@ def verify_archived_manifests(reports):
         payload = json.dumps(["sai-bu-ledger-v2", comps, works], ensure_ascii=False,
                              separators=(",", ":")).encode("utf-8")
         assert f"清单 SHA-256：{hashlib.sha256(payload).hexdigest()}" in report, day
+        counts = {}
+        for row in comps:
+            deadline = row["deadline_date"]
+            try:
+                if date.fromisoformat(deadline).isoformat() != deadline:
+                    continue
+            except ValueError:
+                continue
+            counts[deadline] = counts.get(deadline, 0) + 1
+        collisions = [deadline for deadline, count in counts.items() if count > 1]
+        actual = report.split("截止撞期：", 1)[1].split("清单 SHA-256：", 1)[0].splitlines()
+        assert actual == [f"{len(collisions)} 个日期", *[f"  - {d}" for d in collisions]], day
 
 
 def verify_preflight_diff(prior, current):
@@ -333,7 +345,7 @@ def verify_historical_preflight():
                  ("2026-11-20", "--known-on", "2026-02-30"),
                  ("2026-11-20", "--known-on")):
         assert "日期必须有效" in run("preflight", *args, success=False)
-    print("PASS archived ledger digests and two-date replay without backdating unknown events")
+    print("PASS archived ledger digests, collision dates and two-date replay")
     verify_preflight_diff(prior, preflight)
     return digest
 
