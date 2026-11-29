@@ -348,3 +348,55 @@ test "a ledger replay does not lend its historical evidence arrays" {
     canonical,
   )
 }
+
+///|
+test "ledger replay rejects ambiguous checkpoint identities" {
+  let anchor = @sai-bu-moonbit.recorded_ledger_at("2026-11-20").checkpoint
+  let work = anchor.works[0]
+  let target = anchor.competitions[0]
+  let invalid = [
+    { ..anchor, works: [work, { ..work, materials_ready: [], }], },
+    { ..anchor, competitions: [target, { ..target, materials: [], }], },
+    { ..anchor, works: [{ ..work, name: " ", }], },
+    { ..anchor, competitions: [{ ..target, name: "", }], },
+  ]
+  for checkpoint in invalid {
+    let result = Ok(
+      @sai-bu-moonbit.replay_ledger([checkpoint], [], "2026-11-20"),
+    ) catch {
+      e => Err(e)
+    }
+    assert_true(result is Err(InvalidLedgerEvidence(_)))
+  }
+}
+
+///|
+test "new target identity is reused by a later effective rule" {
+  let anchor = @sai-bu-moonbit.recorded_ledger_at("2026-11-20").checkpoint
+  let target = {
+    ..anchor.competitions[0],
+    name: "新目标",
+    materials: ["草稿"],
+  }
+  let initial : @sai-bu-moonbit.LedgerObservation = {
+    known_on: "2026-11-21",
+    effective_on: None,
+    source: "initial rule",
+    change: UpdateRule(target),
+  }
+  let revision = {
+    ..initial,
+    known_on: "2026-11-22",
+    source: "revised rule",
+    change: UpdateRule({ ..target, materials: ["发布链接"], }),
+  }
+  let replayed = @sai-bu-moonbit.replay_ledger(
+    [anchor],
+    [revision, initial],
+    "2026-11-22",
+  )
+  assert_eq(replayed.competitions.length(), anchor.competitions.length() + 1)
+  assert_eq(replayed.competitions[anchor.competitions.length()].materials, [
+    "发布链接",
+  ])
+}

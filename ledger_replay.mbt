@@ -60,6 +60,24 @@ fn snapshot_work(work : Work) -> Work {
 }
 
 ///|
+fn checkpoint_name_index(
+  names : Array[String],
+  kind : String,
+) -> Map[String, Int32] raise LedgerReplayError {
+  let indices : Map[String, Int32] = Map([])
+  for i in 0..<names.length() {
+    let name = names[i]
+    if name.trim().is_empty() || indices.contains(name) {
+      raise InvalidLedgerEvidence(
+        "checkpoint requires nonempty unique \{kind} names: " + name,
+      )
+    }
+    indices[name] = i
+  }
+  indices
+}
+
+///|
 /// Replay only evidence available by the supplied date. A late observation
 /// enters the known state on its recording date, even if the fact is older.
 /// When the effective date is unknown, use recording day as the visibility boundary.
@@ -108,6 +126,8 @@ pub fn replay_ledger_as_of(
 
   let comps = checkpoint.competitions.map(snapshot_rule)
   let works = checkpoint.works.map(snapshot_work)
+  let comp_indices = checkpoint_name_index(comps.map(row => row.name), "target")
+  let work_indices = checkpoint_name_index(works.map(row => row.name), "work")
   let order : Array[(Int32, Int32, Int32)] = []
   let rule_effective_days : Map[String, Int32] = Map([])
   for i in 0..<observations.length() {
@@ -145,21 +165,27 @@ pub fn replay_ledger_as_of(
     let event = observations[i]
     match event.change {
       UpdateRule(rule) => {
+        if rule.name.trim().is_empty() {
+          raise InvalidLedgerEvidence("rule requires a target name")
+        }
         if rule_effective_days.get(rule.name) is Some(previous) &&
           effective < previous {
           continue
         }
         rule_effective_days[rule.name] = effective
         let updated = snapshot_rule(rule)
-        match comps.search_by(row => row.name == rule.name) {
+        match comp_indices.get(rule.name) {
           Some(index) => comps[index] = updated
-          None => comps.push(updated)
+          None => {
+            comp_indices[rule.name] = comps.length()
+            comps.push(updated)
+          }
         }
         applied.push({ ..event, change: UpdateRule(snapshot_rule(rule)), })
       }
       RecordSubmission(work, competition)
       | CorrectSubmission(work, competition) => {
-        guard works.search_by(row => row.name == work) is Some(index) else {
+        guard work_indices.get(work) is Some(index) else {
           raise InvalidLedgerEvidence("unrecognized work: " + work)
         }
         if competition.trim().is_empty() {
