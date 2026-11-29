@@ -456,6 +456,19 @@ test "calendar sorts out-of-order entries and later stages by date and name" {
 }
 
 ///|
+test "calendar preserves verified stages separated by a full-width slash" {
+  let staged = {
+    ..order_fixture("新一轮投稿"),
+    deadline: "2026-12-01（报名）／2026-12-09（作品）／2026-12-09（补交）／2026-12-10（暂定）",
+  }
+  let output = deadline_calendar([staged], "2026-12-02", days=Some(9))
+  assert_true(output.contains("DTSTART;VALUE=DATE:20261209"))
+  assert_eq(output.split("BEGIN:VEVENT").to_array().length(), 2)
+  assert_false(output.contains("DTSTART;VALUE=DATE:20261210"))
+  assert_true(output.replace_all(old="\r\n ", new="").contains(staged.deadline))
+}
+
+///|
 test "calendar horizon includes the start and excludes the first day outside the window" {
   let staged = {
     ..order_fixture("Demo"),

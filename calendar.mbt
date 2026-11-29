@@ -54,6 +54,7 @@ fn recorded_deadline_dates(comp : Competition) -> Array[String] {
   }
   let dates = [first]
   let parts = comp.deadline
+    .replace_all(old="／", new="/")
     .split("/")
     .map(part => part.trim().to_owned())
     .to_array()
