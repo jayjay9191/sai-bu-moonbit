@@ -25,7 +25,24 @@ pub(all) struct ExactWaiverRoute {
 ///|
 priv struct ReachedRoute {
   steps : Array[String]
-  discovery : Int32
+  priority : Int32
+}
+
+///|
+fn ReachedRoute::better_than(self : ReachedRoute, other : ReachedRoute) -> Bool {
+  self.steps.length() > other.steps.length() ||
+  (
+    self.steps.length() == other.steps.length() &&
+    self.priority < other.priority
+  )
+}
+
+///|
+priv struct ShortlistState {
+  route : ReachedRoute
+  work : Work
+  orders : Int32
+  first_choices : Int32
 }
 
 ///|
@@ -55,7 +72,7 @@ pub(all) struct ExactSubmissionOrder {
 ///|
 /// Count all longest valid sequences on one audit date, including one empty sequence
 /// if no target can be completed. The example prefers earlier deadlines then names.
-/// ponytail: enumerate at most seven targets; consider memoization for larger lists.
+/// Count by subset and keep the deadline/name-ordered witness for each reachable set.
 pub fn plan_exact_shortlist(
   work : Work,
   comps : Array[Competition],
@@ -103,12 +120,14 @@ pub fn plan_exact_shortlist(
     }
     must_mask = must_mask | bit
   }
-  let routes : Array[ReachedRoute?] = Array::make(1 << pending.length(), None)
-  let mut discovery = 0
-  let mut best_required : Array[String] = []
+  let count = 1 << pending.length()
+  let routes : Array[ReachedRoute?] = Array::make(count, None)
+  let states : Array[ShortlistState?] = Array::make(count, None)
+  let initial : ReachedRoute = { steps: [], priority: 0, }
+  states[0] = Some({ route: initial, work, orders: 1, first_choices: 0, })
+  let mut best_required = initial
   let mut required_count = 0
-  let path : Array[String] = []
-  let mut best : Array[String] = []
+  let mut best = initial
   let mut best_state = work
   let mut optimal_order_count = 0
   let mut required_mask = 0
@@ -116,86 +135,86 @@ pub fn plan_exact_shortlist(
   let best_by_first = Array::make(pending.length(), 0)
   let best_without = Array::make(pending.length(), 0)
   let first_blockers = pending.map(comp => sequence_reasons(work, comp, today))
-  // On a fixed day, a used set fixes the recorded entrants and whether a
-  // platform has supplied the publication date. Order matters for counting
-  // routes and for displaying reasons, so only cache eligibility booleans.
-  let eligible_by_set : Array[Array[Bool?]] = Array::makei(
-    1 << pending.length(),
-    _ => Array::make(pending.length(), None),
-  )
-  fn search(current : Work, used : Int32, first : Int32) -> Unit {
-    let eligibility = eligible_by_set[used]
-    if first >= 0 && path.length() > best_by_first[first] {
-      best_by_first[first] = path.length()
-    }
+  // On a fixed day, membership determines eligibility. Use one witness to
+  // preserve the original posting order in displayed reasons. Every edge
+  // adds one bit, so all predecessors contribute before the mask is visited.
+  for used in 0..<count {
+    guard states[used] is Some(state) else { continue }
+    let route = state.route
+    let length = route.steps.length()
     if must_mask != 0 {
       let projection = used & must_mask
       if routes[projection]
-        .map(route => route.steps.length() < path.length())
+        .map(current => route.better_than(current))
         .unwrap_or(true) {
-        discovery += 1
-        routes[projection] = Some({ steps: path.copy(), discovery, })
+        routes[projection] = Some(route)
+      }
+      if projection == must_mask {
+        if length > best_required.steps.length() {
+          required_count = 0
+        }
+        if route.better_than(best_required) {
+          best_required = route
+        }
+        if length == best_required.steps.length() {
+          required_count += state.orders
+        }
       }
     }
-    if must_mask != 0 && (used & must_mask) == must_mask {
-      if path.length() > best_required.length() {
-        best_required = path.copy()
-        required_count = 0
-      }
-      if path.length() == best_required.length() {
-        required_count += 1
-      }
-    }
-    if path.length() > best.length() {
-      best = path.copy()
-      best_state = current
+    if length > best.steps.length() {
       optimal_order_count = 0
       required_mask = used
       possible_mask = 0
     }
-    if path.length() == best.length() {
-      optimal_order_count += 1
+    if route.better_than(best) {
+      best = route
+      best_state = state.work
+    }
+    if length == best.steps.length() {
+      optimal_order_count += state.orders
       required_mask = required_mask & used
       possible_mask = possible_mask | used
     }
     for i, comp in pending {
       let bit = 1 << i
+      if (state.first_choices & bit) != 0 {
+        best_by_first[i] = best_by_first[i].max(length)
+      }
       if (used & bit) != 0 {
         continue
       }
       // The current prefix remains valid in any shortlist excluding an unused target.
-      if path.length() > best_without[i] {
-        best_without[i] = path.length()
-      }
+      best_without[i] = best_without[i].max(length)
       let eligible = if used == 0 {
         first_blockers[i].is_empty()
       } else {
-        match eligibility[i] {
-          Some(cached) => cached
-          None => {
-            let allowed = sequence_reasons(current, comp, today).is_empty()
-            eligibility[i] = Some(allowed)
-            allowed
-          }
-        }
+        sequence_reasons(state.work, comp, today).is_empty()
       }
       if !eligible {
         continue
       }
-      path.push(comp.name)
-      search(
-        simulate_submission(current, comp, today),
-        used | bit,
-        if first < 0 {
-          i
+      let next = used | bit
+      let prior = states[next]
+      let orders = state.orders + prior.map(s => s.orders).unwrap_or(0)
+      let first_choices = (if used == 0 { bit } else { state.first_choices }) |
+        prior.map(s => s.first_choices).unwrap_or(0)
+      // At most seven targets. Each base-8 digit is the sorted target rank
+      // plus one, so equal-length witnesses compare in deadline/name order.
+      let priority = route.priority * 8 + i + 1
+      states[next] = Some(
+        if prior is Some(previous) && previous.route.priority < priority {
+          { ..previous, orders, first_choices, }
         } else {
-          first
+          {
+            route: { steps: route.steps + [comp.name], priority, },
+            work: simulate_submission(state.work, comp, today),
+            orders,
+            first_choices,
+          }
         },
       )
-      ignore(path.pop())
     }
   }
-  search(work, 0, -1)
   let first_choices = Array::makei(pending.length(), i => {
     let completed = best_by_first[i]
     {
@@ -204,17 +223,21 @@ pub fn plan_exact_shortlist(
       lost_steps: if completed == 0 {
         None
       } else {
-        Some(best.length() - completed)
+        Some(best.steps.length() - completed)
       },
       blockers: first_blockers[i],
     }
   })
   let drop_impacts = Array::makei(pending.length(), i => {
     let completed = best_without[i]
-    { name: pending[i].name, completed, lost_steps: best.length() - completed, }
+    {
+      name: pending[i].name,
+      completed,
+      lost_steps: best.steps.length() - completed,
+    }
   })
   let remaining = pending
-    .filter(comp => !best.contains(comp.name))
+    .filter(comp => !best.steps.contains(comp.name))
     .map(comp => {
       name: comp.name,
       reasons: sequence_reasons(best_state, comp, today),
@@ -231,13 +254,7 @@ pub fn plan_exact_shortlist(
         }
         if routes[mask | bit] is Some(candidate) {
           let better = routes[mask]
-            .map(current => {
-              candidate.steps.length() > current.steps.length() ||
-              (
-                candidate.steps.length() == current.steps.length() &&
-                candidate.discovery < current.discovery
-              )
-            })
+            .map(current => candidate.better_than(current))
             .unwrap_or(true)
           if better {
             routes[mask] = Some(candidate)
@@ -305,7 +322,7 @@ pub fn plan_exact_shortlist(
     }
   }
   {
-    steps: best,
+    steps: best.steps,
     remaining,
     optimal_order_count,
     required_targets,
@@ -320,7 +337,7 @@ pub fn plan_exact_shortlist(
         conflict_cores,
         minimal_waivers: waiver_routes.map(route => route.waived.copy()),
         waiver_routes,
-        steps: best_required,
+        steps: best_required.steps,
         optimal_order_count: required_count,
       })
     },

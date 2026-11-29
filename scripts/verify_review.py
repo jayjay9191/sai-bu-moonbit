@@ -416,6 +416,11 @@ def main():
              if names[2] not in order or order[0] == names[2]]
     exact_demo = json.loads(run("order-demo", "--exact"))
     longest = max(map(len, legal))
+    # B has the earlier deadline. For equal dates A sorts before C by name.
+    rank = {name: i for i, name in enumerate((names[1], names[0], names[2]))}
+    order_key = lambda order: tuple(rank[name] for name in order)
+    assert exact_demo["steps"] == list(min((order for order in legal if len(order) == longest),
+                                            key=order_key))
     expected = {name: max(len(order) for order in legal if order[0] == name)
                 for name in names}
     assert {row["name"]: row["completed"] for row in exact_demo["first_choices"]} == expected
@@ -435,7 +440,8 @@ def main():
                 possible = [order[count:] for order in legal if order[:count] == prefix]
                 best = max(map(len, possible))
                 continuation = result["continuation"]
-                assert tuple(continuation["steps"]) in possible and len(continuation["steps"]) == best
+                assert continuation["steps"] == list(min((route for route in possible if len(route) == best),
+                                                          key=order_key))
                 assert continuation["optimal_order_count"] == sum(len(route) == best for route in possible)
             else:
                 blocked_at = prefix.index(names[2])

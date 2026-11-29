@@ -906,6 +906,14 @@ test "exact shortlist matches a mixed seven-target oracle" {
     best.sort()
     assert_eq(rescue.steps, best[0])
   }
+  let forced = plan_exact_shortlist(work, targets, today, must_include=[
+    "C", "A",
+  ])
+  let independent = best.filter(row => row.contains("C") && row.contains("A"))
+  let required = forced.with_required.unwrap()
+  assert_eq(required.optimal_order_count, independent.length())
+  assert_eq(required.steps, independent[0])
+  assert_true(required.waiver_routes.is_empty())
 }
 
 ///|
