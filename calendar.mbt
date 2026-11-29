@@ -13,14 +13,22 @@ fn calendar_text(s : String) -> String {
 /// RFC 5545 folds on UTF-8 character boundaries, counting octets.
 fn calendar_line(out : StringBuilder, text : String) -> Unit {
   let mut width = 0
-  for ch in text.to_array() {
-    let value = ch.to_string()
-    let bytes = @utf8.encode(value).length()
+  for ch in text {
+    let codepoint = ch.to_int()
+    let bytes = if codepoint <= 0x7f {
+      1
+    } else if codepoint <= 0x7ff {
+      2
+    } else if codepoint <= 0xffff {
+      3
+    } else {
+      4
+    }
     if width + bytes > 75 {
       out.write_string("\r\n ")
       width = 1
     }
-    out.write_string(value)
+    out.write_char(ch)
     width += bytes
   }
   out.write_string("\r\n")

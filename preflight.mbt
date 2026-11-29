@@ -350,6 +350,28 @@ fn snapshot_pack(row : PackVerdict) -> PackVerdict {
 }
 
 ///|
+fn index_report_packs(
+  report : PreflightReport,
+) -> Map[(String, String), PackVerdict] raise PreflightComparisonError {
+  let index = Map([])
+  for row in report.packs {
+    let key = (row.work, row.competition)
+    if index.contains(key) {
+      raise InvalidReport(
+        "duplicate pack on " +
+        report.today +
+        ": " +
+        row.work +
+        " / " +
+        row.competition,
+      )
+    }
+    index[key] = row
+  }
+  index
+}
+
+///|
 /// Compare valid reports by work and competition, preserving removals and
 /// additions. Changes include a new reason even if the status is unchanged.
 /// Both manifest hashes are retained to identify the compared snapshots.
@@ -362,14 +384,8 @@ pub fn compare_preflight_reports(
       raise InvalidReport("invalid ledger on " + report.today)
     }
   }
-  let previous = Map([])
-  let next = Map([])
-  for row in before.packs {
-    previous[(row.work, row.competition)] = row
-  }
-  for row in after.packs {
-    next[(row.work, row.competition)] = row
-  }
+  let previous = index_report_packs(before)
+  let next = index_report_packs(after)
   let changes : Array[PreflightPackChange] = []
   for row in before.packs {
     let after_row = next.get((row.work, row.competition))

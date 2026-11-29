@@ -407,6 +407,19 @@ test "deadline calendar emits verified dates with escaped and UTF-8-folded text"
 }
 
 ///|
+test "calendar counts UTF-8 octets across astral and multibyte scalar boundaries" {
+  let prefix = "a".repeat(63)
+  let output = deadline_calendar(
+    [order_fixture(prefix + "🚀é中")],
+    "2026-11-20",
+  )
+  assert_true(output.contains("SUMMARY:" + prefix + "🚀\r\n é中\r\n"))
+  for line in output.split("\r\n") {
+    assert_true(@utf8.encode(line.to_owned()).length() <= 75)
+  }
+}
+
+///|
 test "calendar keeps a verified later stage after the first deadline passes" {
   let two_days = {
     ..order_fixture("跨日样例"),

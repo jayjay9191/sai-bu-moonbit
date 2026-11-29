@@ -446,3 +446,32 @@ test "prior entry requires scope evidence before certifying a complete pack" {
     assert_eq(pack.blocked, expected == "P0")
   }
 }
+
+///|
+test "preflight comparison refuses duplicated work and contest decisions" {
+  let ledger = @sai-bu-moonbit.recorded_ledger_at("2026-11-20")
+  let today = @sai-bu-moonbit.date_to_days("2026-11-20").to_uint64() *
+    86400000UL
+  let honest = @sai-bu-moonbit.preflight(
+    ledger.competitions,
+    ledger.works,
+    today,
+  )
+  let ambiguous = @sai-bu-moonbit.preflight(
+    ledger.competitions,
+    ledger.works,
+    today,
+  )
+  ambiguous.packs.push(ambiguous.packs[0])
+  for (before, after) in [(honest, ambiguous), (ambiguous, honest)] {
+    assert_true(
+      try {
+        ignore(@sai-bu-moonbit.compare_preflight_reports(before, after))
+        false
+      } catch {
+        @sai-bu-moonbit.InvalidReport(message) =>
+          message.contains("duplicate pack")
+      },
+    )
+  }
+}

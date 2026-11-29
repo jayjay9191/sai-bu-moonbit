@@ -126,7 +126,10 @@ pub fn replay_ledger_as_of(
 
   let comps = checkpoint.competitions.map(snapshot_rule)
   let works = checkpoint.works.map(snapshot_work)
-  let comp_indices = checkpoint_name_index(comps.map(row => row.name), "target")
+  let comp_indices = checkpoint_name_index(
+    comps.map(row => canonical_entry(row.name)),
+    "target",
+  )
   let work_indices = checkpoint_name_index(works.map(row => row.name), "work")
   let order : Array[(Int32, Int32, Int32)] = []
   let rule_effective_days : Map[String, Int32] = Map([])
@@ -147,8 +150,9 @@ pub fn replay_ledger_as_of(
       order.push((known, i, effective))
     } else if event.change is UpdateRule(rule) {
       // The checkpoint already incorporates this explicit rule history.
-      let previous = rule_effective_days.get(rule.name).unwrap_or(effective)
-      rule_effective_days[rule.name] = previous.max(effective)
+      let identity = canonical_entry(rule.name)
+      let previous = rule_effective_days.get(identity).unwrap_or(effective)
+      rule_effective_days[identity] = previous.max(effective)
     }
   }
   order.sort_by((a, b) => {
@@ -168,17 +172,18 @@ pub fn replay_ledger_as_of(
         if rule.name.trim().is_empty() {
           raise InvalidLedgerEvidence("rule requires a target name")
         }
-        if rule_effective_days.get(rule.name) is Some(previous) &&
+        let identity = canonical_entry(rule.name)
+        if rule_effective_days.get(identity) is Some(previous) &&
           effective < previous {
           continue
         }
-        rule_effective_days[rule.name] = effective
+        rule_effective_days[identity] = effective
         let updated = snapshot_rule(rule)
-        match comp_indices.get(rule.name) {
-          Some(index) => comps[index] = updated
+        match comp_indices.get(identity) {
+          Some(index) => comps[index] = { ..updated, name: comps[index].name, }
           None => {
-            comp_indices[rule.name] = comps.length()
-            comps.push(updated)
+            comp_indices[identity] = comps.length()
+            comps.push({ ..updated, name: identity, })
           }
         }
         applied.push({ ..event, change: UpdateRule(snapshot_rule(rule)), })

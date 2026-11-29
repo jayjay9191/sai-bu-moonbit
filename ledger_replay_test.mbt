@@ -305,6 +305,116 @@ test "historical contest aliases are preserved on record and removed on correcti
 }
 
 ///|
+test "rule replay resolves a known alias without duplicating its official target" {
+  let anchor = @sai-bu-moonbit.recorded_ledger_at("2026-11-20").checkpoint
+  let index = anchor.competitions
+    .search_by(row => row.name == "Qoder 高校创造力大赛")
+    .unwrap()
+  let target = anchor.competitions[index]
+  let updated = { ..target, name: "Qoder", materials: ["alias update"], }
+  let event : @sai-bu-moonbit.LedgerObservation = {
+    known_on: "2026-11-21",
+    effective_on: None,
+    source: "Alias example using an archived target",
+    change: UpdateRule(updated),
+  }
+  let old = {
+    ..event,
+    known_on: "2026-11-22",
+    effective_on: Some("2026-11-20"),
+    change: UpdateRule({ ..target, materials: ["superseded"], }),
+  }
+  let replayed = @sai-bu-moonbit.replay_ledger(
+    [anchor],
+    [old, event],
+    "2026-11-22",
+  )
+  assert_eq(replayed.competitions.length(), anchor.competitions.length())
+  assert_eq(replayed.competitions[index].name, target.name)
+  assert_eq(replayed.competitions[index].materials, ["alias update"])
+  assert_eq(replayed.applied.length(), 1)
+  assert_true(
+    replayed.applied[0].change is UpdateRule(rule) && rule.name == "Qoder",
+  )
+  let duplicate = { ..anchor, competitions: anchor.competitions + [updated], }
+  assert_true(
+    try {
+      ignore(@sai-bu-moonbit.replay_ledger([duplicate], [], "2026-11-21"))
+      false
+    } catch {
+      @sai-bu-moonbit.InvalidLedgerEvidence(message) =>
+        message.contains("unique target")
+      _ => false
+    },
+  )
+}
+
+///|
+test "aliased rule versions agree with independent effective and receipt date selection" {
+  let anchor = @sai-bu-moonbit.recorded_ledger_at("2026-11-20").checkpoint
+  let index = anchor.competitions
+    .search_by(row => row.name == "Qoder 高校创造力大赛")
+    .unwrap()
+  let target = anchor.competitions[index]
+  let specs = [
+    ("2026-11-24", Some("2026-11-22"), "Qoder"),
+    ("2026-11-21", Some("2026-11-24"), target.name),
+    ("2026-11-22", None, "Qoder"),
+    ("2026-11-23", Some("2026-11-19"), target.name),
+    ("2026-11-24", Some("2026-11-22"), target.name),
+    ("2026-11-26", Some("2026-11-24"), "Qoder"),
+  ]
+  let records : Array[@sai-bu-moonbit.LedgerObservation] = Array::makei(
+    specs.length(),
+    i => {
+      let (known_on, effective_on, name) = specs[i]
+      let marker = "revision " + i.to_string()
+      {
+        known_on,
+        effective_on,
+        source: marker,
+        change: UpdateRule({ ..target, name, note: marker, }),
+      }
+    },
+  )
+  let days = [
+    "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-23", "2026-11-24", "2026-11-25",
+    "2026-11-26", "2026-11-27",
+  ]
+  for day in days {
+    for cutoff in days {
+      if cutoff < day {
+        continue
+      }
+      let mut rank = ("", "", -1)
+      for i, (known, effective, _) in specs {
+        let effective = effective.unwrap_or(known)
+        let candidate = (effective, known, i)
+        if known <= cutoff && effective <= day && candidate > rank {
+          rank = candidate
+        }
+      }
+      let expected = if rank.2 < 0 {
+        target.note
+      } else {
+        records[rank.2].source
+      }
+      let projected = @sai-bu-moonbit.replay_ledger_as_of(
+        [anchor],
+        records,
+        day,
+        cutoff,
+      )
+      assert_eq(projected.competitions.length(), anchor.competitions.length())
+      assert_eq(
+        (projected.competitions[index].name, projected.competitions[index].note),
+        (target.name, expected),
+      )
+    }
+  }
+}
+
+///|
 test "a ledger replay does not lend its historical evidence arrays" {
   let anchor = @sai-bu-moonbit.recorded_ledger_at("2026-11-20").checkpoint
   let rule = { ..anchor.competitions[0], materials: ["new rule materials"], }
