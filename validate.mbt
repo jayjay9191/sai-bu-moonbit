@@ -1,7 +1,7 @@
 ///|
 /// 数据校验：检查台账数据本身是否自洽，返回问题列表（空列表表示通过）。
 /// 校验项：
-/// - 每个目标有名字；目标名字不重复
+/// - 每个目标有名字；已知简称与正式名按同一目标检查重复
 /// - target_kind 只能是“比赛”或“平台上架”
 /// - deadline_date 符合 YYYY-MM-DD（月 01–12，日 01–31）；平台上架目标
 ///   无截止，deadline_date 为空是合法的（不参与撞期检测）
@@ -28,12 +28,13 @@ pub fn validate_data(
   let seen_comp_names : Array[String] = []
   for i in 0..<comps.length() {
     let c = comps[i]
+    let entry = canonical_entry(c.name)
     if c.name == "" {
       issues.push("第 \{i + 1} 个比赛没有名字")
-    } else if contains_string(seen_comp_names, c.name) {
+    } else if contains_string(seen_comp_names, entry) {
       issues.push("比赛名字重复：" + c.name)
     } else {
-      seen_comp_names.push(c.name)
+      seen_comp_names.push(entry)
     }
     if c.target_kind != "比赛" && c.target_kind != "平台上架" {
       issues.push(

@@ -1,4 +1,17 @@
 ///|
+test "submission preflight data treats a recorded competition alias as one target" {
+  guard @lib.competition_by_name("Qoder 高校创造力大赛") is Some(target) else {
+    abort("missing review target")
+  }
+  let short_name = { ..target, name: "Qoder", }
+  assert_eq(@lib.validate_data([target], []), [])
+  assert_eq(@lib.validate_data([short_name], []), [])
+  assert_eq(@lib.validate_data([target, short_name], []), [
+    "比赛名字重复：Qoder",
+  ])
+}
+
+///|
 test "review sample compares all four budgets on a recorded ledger" {
   guard @lib.work_by_name("小店日结") is Some(work) else {
     abort("missing recorded case")
