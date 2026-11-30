@@ -341,6 +341,12 @@ moon run cmd/main -- calendar 2026-11-20 --days 14 > deadlines.ics
 同日多阶段合为一条，暂定的后续日期留在台账原文中。提醒按日期排序，同日按赛事名称排序。具体阶段时间以说明原文为准。日期字段与文本转义参考
 [iCalendar 项目](https://github.com/icalendar/icalendar) 和 [RFC 5545](https://www.rfc-editor.org/rfc/rfc5545)。
 
+```sh
+moon run cmd/main -- calendar 2026-11-20 --days 14 --alarm-days 7,3,1,0 > deadlines.ics
+```
+
+为每个截止事件加入提前 7、3、1 天和当天的 `VALARM`。提醒时间固定为北京时间 09:00（UTC+8），文件写入对应的 UTC 时刻。只导出审计日及之后的提醒，事件日期和 UID 使用原有口径。无 `--alarm-days` 时只导出日历事件。验收脚本用归档样例独立核对提醒日期和 UTC 时间。
+
 CI 已增加证据审计、顺序规划和日期错误输入的 CLI 回归。
 
 初审核对入口：[`evidence_audit.mbt`](evidence_audit.mbt) 计算证据时效、完整性与结论

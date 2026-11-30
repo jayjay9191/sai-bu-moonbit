@@ -569,3 +569,27 @@ test "review rejects dates with supplementary Unicode safely" {
   }
   assert_true(@lib.is_valid_date("2026-11-15"))
 }
+
+///|
+test "calendar alarms are ordered, absolute and omit elapsed reminder dates" {
+  let target = @lib.competition_by_name("Qoder 高校创造力大赛").unwrap()
+  let comp = {
+    ..target,
+    verified_at: "2026-12-01",
+    deadline_date: "2026-12-03",
+    deadline: "2026-12-03",
+    note: "",
+    prize: "",
+  }
+  let normal = @lib.deadline_calendar([comp], "2026-12-01")
+  let alarm = @lib.deadline_calendar([comp], "2026-12-01", alarm_days=[0, 7, 1])
+  assert_true(!normal.contains("VALARM"))
+  assert_true(alarm.contains("DTSTART;VALUE=DATE:20261203\r\n"))
+  assert_true(alarm.contains("TRIGGER;VALUE=DATE-TIME:20261202T010000Z\r\n"))
+  assert_true(alarm.contains("TRIGGER;VALUE=DATE-TIME:20261203T010000Z\r\n"))
+  assert_true(!alarm.contains("20261126T010000Z"))
+  assert_eq(
+    alarm,
+    @lib.deadline_calendar([comp], "2026-12-01", alarm_days=[7, 1, 0]),
+  )
+}

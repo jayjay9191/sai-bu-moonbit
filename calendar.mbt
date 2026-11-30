@@ -87,12 +87,20 @@ pub fn deadline_calendar(
   comps : Array[Competition],
   as_of : String,
   days~ : Int32? = None,
+  alarm_days~ : Array[Int32] = [],
 ) -> String raise {
   if !is_valid_date(as_of) || date_to_days(as_of) < 0 {
     fail("calendar date must be YYYY-MM-DD on or after 1970-01-01")
   }
   if days is Some(limit) && limit < 1 {
     fail("calendar days must be positive")
+  }
+  let alarms = alarm_days.copy()
+  alarms.sort_by((a, b) => b.compare(a))
+  for i, offset in alarms {
+    if offset < 0 || offset > 365 || (i > 0 && alarms[i - 1] == offset) {
+      fail("calendar alarms require distinct offsets from 0 to 365 days")
+    }
   }
   let today = date_to_days(as_of)
   let stamp = as_of.replace_all(old="-", new="") + "T000000Z"
@@ -151,10 +159,27 @@ pub fn deadline_calendar(
         "TRANSP:TRANSPARENT",
         "SUMMARY:" + summary,
         "DESCRIPTION:" + details,
-        "END:VEVENT",
       ] {
       calendar_line(out, line)
     }
+    for offset in alarms {
+      let alarm_day = date_to_days(stage_date) - offset
+      if alarm_day < today {
+        continue
+      }
+      let (year, month, day) = civil_from_days(alarm_day)
+      // 09:00 Asia/Shanghai is 01:00 UTC, independent of the viewer's time zone.
+      let utc = year.to_string().pad_start(4, '0') +
+        month.to_string().pad_start(2, '0') +
+        day.to_string().pad_start(2, '0') +
+        "T010000Z"
+      calendar_line(out, "BEGIN:VALARM")
+      calendar_line(out, "ACTION:DISPLAY")
+      calendar_line(out, "TRIGGER;VALUE=DATE-TIME:" + utc)
+      calendar_line(out, "DESCRIPTION:" + summary)
+      calendar_line(out, "END:VALARM")
+    }
+    calendar_line(out, "END:VEVENT")
   }
   calendar_line(out, "END:VCALENDAR")
   out.to_string()

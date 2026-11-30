@@ -98,6 +98,19 @@ def verify_calendar():
     assert bounded.count("BEGIN:VEVENT") == 4
     assert "DTSTART;VALUE=DATE:20261201" in bounded and "DTSTART;VALUE=DATE:20261204" not in bounded
     assert run("calendar", "2026-11-20", "--days", "15").count("BEGIN:VEVENT") == 5
+    alarm = run("calendar", "2026-11-20", "--alarm-days", "0,1,7", "--days", "14")
+    assert alarm == run("calendar", "2026-11-20", "--days", "14", "--alarm-days", "7,0,1")
+    events = re.findall(r"BEGIN:VEVENT\n(.*?)END:VEVENT\n", alarm.replace("\n ", ""), re.S)
+    assert len(events) == 4
+    for event in events:
+        event_day = datetime.strptime(re.search(r"^DTSTART;VALUE=DATE:(\d{8})$", event, re.M).group(1), "%Y%m%d")
+        alarm_days = [event_day - timedelta(days=days) for days in (7, 1, 0)]
+        expected = [day.strftime("%Y%m%dT010000Z") for day in alarm_days if day >= datetime(2026, 11, 20)]
+        assert re.findall(r"^TRIGGER;VALUE=DATE-TIME:(\d{8}T\d{6}Z)$", event, re.M) == expected
+        assert event.count("BEGIN:VALARM\nACTION:DISPLAY\n") == event.count("END:VALARM\n") == len(expected)
+    assert "BEGIN:VALARM" not in bounded
+    for invalid in ("1,1", "1,", "-1", "366", "１"):
+        assert run("calendar", "2026-11-20", "--alarm-days", invalid, success=False) == ""
     for args in (("--days",), ("--days", "0"), ("--days", "1.5"), ("--days", "2147483648")):
         assert run("calendar", "2026-11-20", *args, success=False) == ""
     print("PASS calendar: 12 verified date reminders, later stage retained, unique UIDs and UTF-8 folding")
