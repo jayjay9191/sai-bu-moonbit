@@ -1,12 +1,21 @@
 ///|
-fn calendar_text(s : String) -> String {
-  s
-  .replace_all(old="\\", new="\\\\")
-  .replace_all(old="\r\n", new="\n")
-  .replace_all(old="\r", new="\n")
-  .replace_all(old="\n", new="\\n")
-  .replace_all(old=";", new="\\;")
-  .replace_all(old=",", new="\\,")
+fn calendar_text(s : String) -> String raise {
+  let escaped = s
+    .replace_all(old="\\", new="\\\\")
+    .replace_all(old="\r\n", new="\n")
+    .replace_all(old="\r", new="\n")
+    .replace_all(old="\n", new="\\n")
+    .replace_all(old=";", new="\\;")
+    .replace_all(old=",", new="\\,")
+  if escaped
+    .iter()
+    .any(ch => {
+      let code = ch.to_int()
+      (code < 32 && code != 9) || code == 127
+    }) {
+    fail("calendar text contains an RFC 5545 control character")
+  }
+  escaped
 }
 
 ///|
@@ -83,6 +92,7 @@ fn recorded_deadline_dates(comp : Competition) -> Array[String] {
 /// Export an all-day reminder for each verified upcoming stage with a recorded date.
 /// Keep the source deadline wording in DESCRIPTION, including staged times.
 /// Registered aliases share the official target's event identifiers.
+/// An empty projection returns an empty string because VCALENDAR needs a component.
 pub fn deadline_calendar(
   comps : Array[Competition],
   as_of : String,
@@ -104,13 +114,6 @@ pub fn deadline_calendar(
   }
   let today = date_to_days(as_of)
   let stamp = as_of.replace_all(old="-", new="") + "T000000Z"
-  let out = StringBuilder()
-  for
-    line in [
-      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Sai Bu//Deadline reminders//ZH",
-    ] {
-    calendar_line(out, line)
-  }
   let stages : Array[(String, Competition)] = []
   for comp in comps {
     for date in recorded_deadline_dates(comp) {
@@ -131,6 +134,16 @@ pub fn deadline_calendar(
       date_a.compare(date_b)
     }
   })
+  if stages.is_empty() {
+    return ""
+  }
+  let out = StringBuilder()
+  for
+    line in [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Sai Bu//Deadline reminders//ZH",
+    ] {
+    calendar_line(out, line)
+  }
   let uids : Map[String, Bool] = Map([])
   for (stage_date, comp) in stages {
     let later = stage_date != comp.deadline_date

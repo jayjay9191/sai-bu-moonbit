@@ -20,6 +20,11 @@ fn valid_target_deadline(comp : Competition) -> Bool {
 }
 
 ///|
+fn blank_ledger_value(value : String) -> Bool {
+  value.iter().all(ch => ch.is_whitespace())
+}
+
+///|
 pub fn validate_data(
   comps : Array[Competition],
   works : Array[Work],
@@ -29,7 +34,7 @@ pub fn validate_data(
   for i in 0..<comps.length() {
     let c = comps[i]
     let entry = canonical_entry(c.name)
-    if c.name == "" {
+    if blank_ledger_value(c.name) {
       issues.push("第 \{i + 1} 个比赛没有名字")
     } else if contains_string(seen_comp_names, entry) {
       issues.push("比赛名字重复：" + c.name)
@@ -83,8 +88,10 @@ pub fn validate_data(
       c.required_work_kind != "tool" {
       issues.push("目标《" + c.name + "》作品类型限制无效")
     }
-    if c.materials.length() == 0 {
+    if c.materials.is_empty() {
       issues.push("比赛《" + c.name + "》材料清单为空")
+    } else if c.materials.any(blank_ledger_value) {
+      issues.push("比赛《" + c.name + "》材料清单有空白项")
     }
     if c.allows_existing_works && c.requires_first_publish {
       issues.push(
@@ -111,7 +118,7 @@ pub fn validate_data(
   let seen_work_names : Array[String] = []
   for i in 0..<works.length() {
     let w = works[i]
-    if w.name == "" {
+    if blank_ledger_value(w.name) {
       issues.push("第 \{i + 1} 件作品没有名字")
     } else if contains_string(seen_work_names, w.name) {
       issues.push("作品名字重复：" + w.name)

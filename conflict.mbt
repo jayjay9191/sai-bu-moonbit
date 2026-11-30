@@ -161,7 +161,7 @@ fn new_work_issue(work : Work, comp : Competition) -> String {
   if !comp.requires_new_work {
     return ""
   }
-  if !work.first_public_date.trim().is_empty() {
+  if !blank_ledger_value(work.first_public_date) {
     return "须新做：作品已有公开版本（" +
       work.first_public_date +
       "），不能直接交"
@@ -249,11 +249,14 @@ fn collision_groups(
 ) -> Array[(String, Array[String])] {
   let groups : Array[(String, Array[String])] = []
   let by_date : Map[String, Array[String]] = Map([])
+  let seen : Map[(String, String), Bool] = Map([])
   for row in competitions {
     let date = row.deadline_date
-    if !is_valid_date(date) {
+    let identity = (date, canonical_entry(row.name))
+    if !is_valid_date(date) || seen.contains(identity) {
       continue
     }
+    seen[identity] = true
     if by_date.get(date) is Some(names) {
       names.push(row.name)
     } else {
@@ -297,7 +300,7 @@ pub fn conflicts_for_competition(
 ) -> Array[Conflict] {
   let result : Array[Conflict] = []
   for i in 0..<conflicts.length() {
-    if conflicts[i].competition == name {
+    if same_entry(conflicts[i].competition, name) {
       result.push(conflicts[i])
     }
   }

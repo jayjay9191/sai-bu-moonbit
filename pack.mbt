@@ -37,7 +37,7 @@ fn pack_blockers(
   for conflict in supplied {
     if conflict.level == "P0" &&
       conflict.work == work.name &&
-      conflict.competition == comp.name &&
+      same_entry(conflict.competition, comp.name) &&
       !blockers.contains(conflict.message) {
       blockers.push(conflict.message)
     }
@@ -93,7 +93,7 @@ fn assemble_pack(
     competition: comp.name,
     title: "[" + work.name + "] " + work.oneliner,
     oneliner: work.oneliner,
-    materials: comp.materials,
+    materials: comp.materials.copy(),
     ready,
     gaps,
     blocked,

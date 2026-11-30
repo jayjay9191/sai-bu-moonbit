@@ -67,7 +67,7 @@ fn checkpoint_name_index(
   let indices : Map[String, Int32] = Map([])
   for i in 0..<names.length() {
     let name = names[i]
-    if name.trim().is_empty() || indices.contains(name) {
+    if blank_ledger_value(name) || indices.contains(name) {
       raise InvalidLedgerEvidence(
         "checkpoint requires nonempty unique \{kind} names: " + name,
       )
@@ -111,7 +111,7 @@ pub fn replay_ledger_as_of(
   let checkpoint_days : Map[Int32, Bool] = Map([])
   for checkpoint in checkpoints {
     let date = replay_date(checkpoint.known_on)
-    if checkpoint.source.trim().is_empty() || checkpoint_days.contains(date) {
+    if blank_ledger_value(checkpoint.source) || checkpoint_days.contains(date) {
       raise InvalidLedgerEvidence(
         "checkpoint requires a unique date and a source",
       )
@@ -140,7 +140,7 @@ pub fn replay_ledger_as_of(
       Some(value) => replay_date(value)
       None => known
     }
-    if event.source.trim().is_empty() {
+    if blank_ledger_value(event.source) {
       raise InvalidLedgerEvidence("ledger observations require a source")
     }
     if known > known_cutoff || effective > day {
@@ -169,7 +169,7 @@ pub fn replay_ledger_as_of(
     let event = observations[i]
     match event.change {
       UpdateRule(rule) => {
-        if rule.name.trim().is_empty() {
+        if blank_ledger_value(rule.name) {
           raise InvalidLedgerEvidence("rule requires a target name")
         }
         let identity = canonical_entry(rule.name)
@@ -193,7 +193,7 @@ pub fn replay_ledger_as_of(
         guard work_indices.get(work) is Some(index) else {
           raise InvalidLedgerEvidence("unrecognized work: " + work)
         }
-        if competition.trim().is_empty() {
+        if blank_ledger_value(competition) {
           raise InvalidLedgerEvidence("submission requires a competition")
         }
         let row = works[index]

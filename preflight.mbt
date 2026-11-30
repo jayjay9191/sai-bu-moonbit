@@ -221,7 +221,7 @@ pub fn certify_pack(
   let blockers = pack_blockers(work, comp, conflicts)
   let pack = assemble_pack(work, comp, !blockers.is_empty())
   let reasons : Array[String] = []
-  if row.competition != comp.name {
+  if !same_entry(row.competition, comp.name) {
     reasons.push(
       "核验结果与投稿目标不匹配：" +
       row.competition +

@@ -49,14 +49,14 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           moon test
-      - name: Verify ledger replay and comparison on JavaScript
+      - name: Run the suite on JavaScript
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
-          moon test ledger_replay_test.mbt --target js
-      - name: Verify the public library on Wasm GC
+          moon test --target js
+      - name: Run the library suite on Wasm GC
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
-          moon test review --target wasm-gc
+          moon test --target wasm-gc
       - name: Smoke test the published Mooncakes package
         run: |
           export PATH="$HOME/.moon/bin:$PATH"

@@ -1,6 +1,10 @@
 # 赛簿 · MoonBit 版
 
-一本管所有比赛的账。
+赛簿用 MoonBit 回放多赛事台账，核查投稿资格和材料。
+
+- **420 项手写测试**，加 109 项生成断言。Native、JavaScript、Wasm GC 各通过 529 项。
+- **21 个投稿目标、4 件作品**。独立复跑核对历史截点、材料组合和投稿包。11 月 20 日至 23 日的已归档证据使 6 个包的判断或理由发生变化。
+- [一分钟复跑](#第一次复跑--后补证据会改变历史结论吗) · [日历规范 RFC 5545](https://www.rfc-editor.org/rfc/rfc5545.html) · [Mooncakes 0.3.6](https://mooncakes.io/docs/jayjay9191/sai-bu-moonbit) · [GitHub CI](https://github.com/jayjay9191/sai-bu-moonbit/actions/workflows/moon-test.yml)
 
 > 曾用名：参赛管家（2026-11-16 改名）。
 
@@ -338,7 +342,7 @@ moon run cmd/main -- calendar 2026-11-20 --days 14 > deadlines.ics
 早于首条快照会提示缺少覆盖，省略日期时使用工作台账。11 月 15 日的快照保留了后来复核的松江、涌现奖等六项截止。
 验收脚本直接读取两份归档，逐条核对主阶段日期。PAYATHON 的 12 月 1 日报名和
 12 月 9 日作品提交分别入历。先前阶段到期后，仍会保留未到期的明确日期。
-同日多阶段合为一条，暂定的后续日期留在台账原文中。提醒按日期排序，同日按赛事名称排序。具体阶段时间以说明原文为准。日期字段与文本转义参考
+同日多阶段合为一条，暂定的后续日期留在台账原文中。筛选后没有可导出的事件时，命令输出为空。日历文本允许 Tab，并转义换行。其他 RFC 5545 禁止的 ASCII 控制字符会导致导出失败。提醒按日期排序，同日按赛事名称排序。具体阶段时间以说明原文为准。日期字段与文本转义参考
 [iCalendar 项目](https://github.com/icalendar/icalendar) 和 [RFC 5545](https://www.rfc-editor.org/rfc/rfc5545)。
 
 ```sh
