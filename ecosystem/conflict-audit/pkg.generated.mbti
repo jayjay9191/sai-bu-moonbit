@@ -1,0 +1,33 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "jayjay9191/sai-bu-conflict-audit"
+
+import {
+  "jayjay9191/sai-bu-moonbit",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn audit(@sai-bu-moonbit.Work, Array[@sai-bu-moonbit.Competition]) -> Array[TargetAudit] raise TargetError
+
+// Errors
+#derive(@debug.Debug)
+pub suberror TargetError {
+  DuplicateOrBlank(String)
+}
+
+// Types and methods
+pub(all) struct TargetAudit {
+  target : String
+  verdict : Verdict
+  reasons : Array[@sai-bu-moonbit.Conflict]
+}
+
+pub enum Verdict {
+  Clear
+  Review
+  Blocked
+}
+
+// Type aliases
+
+// Traits

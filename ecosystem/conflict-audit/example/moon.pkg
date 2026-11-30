@@ -1,0 +1,6 @@
+import {
+  "jayjay9191/sai-bu-conflict-audit" @audit,
+  "jayjay9191/sai-bu-moonbit" @ledger,
+}
+
+pkgtype(kind: "executable")

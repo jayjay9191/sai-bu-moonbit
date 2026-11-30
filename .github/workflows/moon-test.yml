@@ -57,6 +57,20 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           moon test --target wasm-gc
+      - name: Test the independent conflict-audit module
+        working-directory: ecosystem/conflict-audit
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          moon test --target native
+          moon test --target js
+          moon test --target wasm-gc
+          moon run --target js example
+          moon package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: conflict-audit-module-0.1.0
+          path: ecosystem/conflict-audit/_build/publish/*.zip
+          if-no-files-found: error
       - name: Smoke test the published Mooncakes package
         run: |
           export PATH="$HOME/.moon/bin:$PATH"

@@ -12,6 +12,8 @@ Mooncakes 稳定版为 **0.3.6**。可运行 `moon add jayjay9191/sai-bu-moonbit
 赛簿用 MoonBit 回放历史台账、核查投稿资格并规划多赛事的材料与顺序。
 [0.3.6 发布说明](https://github.com/jayjay9191/sai-bu-moonbit/releases/tag/v0.3.6) · [最小验收命令](#十一月验收复跑)
 
+**[冲突审计子包 0.1.0](ecosystem/conflict-audit/README.md)**。逐个返回比赛目标的阻断、待复核或无冲突结论，附上可追溯的理由。
+
 ## 第一次复跑 · 后补证据会改变历史结论吗
 
 用仓库内的归档分别调整审计日和证据截止日，查看哪些变化来自新证据，哪些来自赛事到期。
