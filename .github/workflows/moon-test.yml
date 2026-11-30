@@ -57,6 +57,22 @@ jobs:
         run: |
           export PATH="$HOME/.moon/bin:$PATH"
           moon test review --target wasm-gc
+      - name: Smoke test the published Mooncakes package
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          # Use a published baseline while the source branch may be preparing the next release.
+          module=jayjay9191/sai-bu-moonbit
+          version=0.3.5
+          cd "$(mktemp -d "$RUNNER_TEMP/mooncakes-consumer.XXXXXX")"
+          printf 'name = "review/registry-consumer"\nversion = "0.1.0"\n' > moon.mod
+          moon add "$module@$version"
+          moon tree
+          tr -d '\r' < ".mooncakes/$module/moon.mod" | grep -Fx "version = \"$version\""
+          mkdir review
+          cp ".mooncakes/$module/review/moon.pkg" ".mooncakes/$module/review/public_contract_test.mbt" review/
+          moon test --target native
+          moon test --target js
+          moon test --target wasm-gc
       - name: Verify evidence audit and submission order CLI
         run: |
           export PATH="$HOME/.moon/bin:$PATH"

@@ -68,6 +68,53 @@ test "ledger replay admits late discoveries, scheduled rules and corrections by 
 }
 
 ///|
+test "same-day evidence preserves record and correction order at the exact cutoff" {
+  let anchor = @sai-bu-moonbit.recorded_ledger_at("2026-11-20").checkpoint
+  let work = "验价尺"
+  let target = "MoonBit 黑客松"
+  let row = anchor.works.search_by(item => item.name == work).unwrap()
+  let record : @sai-bu-moonbit.LedgerObservation = {
+    known_on: "2026-11-23",
+    effective_on: Some("2026-11-20"),
+    source: "test record",
+    change: RecordSubmission(work, target),
+  }
+  let correction : @sai-bu-moonbit.LedgerObservation = {
+    ..record,
+    source: "test correction",
+    change: CorrectSubmission(work, target),
+  }
+  let early = @sai-bu-moonbit.replay_ledger_as_of(
+    [anchor],
+    [record, correction],
+    "2026-11-20",
+    "2026-11-22",
+  )
+  let repaired = @sai-bu-moonbit.replay_ledger_as_of(
+    [anchor],
+    [record, correction],
+    "2026-11-20",
+    "2026-11-23",
+  )
+  let reintroduced = @sai-bu-moonbit.replay_ledger_as_of(
+    [anchor],
+    [correction, record],
+    "2026-11-20",
+    "2026-11-23",
+  )
+  assert_true(early.applied.is_empty())
+  assert_eq(early.works[row].submitted_to, anchor.works[row].submitted_to)
+  assert_eq(repaired.works[row].submitted_to, anchor.works[row].submitted_to)
+  assert_eq(reintroduced.works[row].submitted_to, [target])
+  assert_eq(repaired.applied.map(event => event.source), [
+    "test record", "test correction",
+  ])
+  assert_eq(reintroduced.applied.map(event => event.source), [
+    "test correction", "test record",
+  ])
+}
+
+///|
 test "two-date replay includes only retroactive evidence with a known effective date" {
   let anchor = @sai-bu-moonbit.recorded_ledger_at("2026-11-20").checkpoint
   let later = @sai-bu-moonbit.recorded_ledger_at("2026-11-23").checkpoint

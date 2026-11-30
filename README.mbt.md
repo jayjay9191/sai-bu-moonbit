@@ -19,6 +19,8 @@ python scripts/verify_review.py --evidence-diff
 
 第一条命令返回带日期、原因和清单 SHA-256 的差异 JSON。第二条命令从归档 JSON 独立重算清单，并验证三段差异可合成同一结果。本地预检使用仓库归档的规则及证据，实际资格由赛事方确认。[归档来源](data/history/index.json) · [MoonBit 回放](ledger_replay.mbt) · [GitHub CI](https://github.com/jayjay9191/sai-bu-moonbit/actions/workflows/moon-test.yml)
 
+源码测试也核对同日补录与更正的先后顺序，以及证据截止日当天是否纳入记录。CI 另建空白工程，从 Mooncakes 安装 0.3.5，在 Native、JavaScript 和 Wasm GC 上运行随包提供的公开接口测试。
+
 ## 十一月验收复跑
 
 安装 [MoonBit 官方工具链](https://www.moonbitlang.com/download)，用 `moonc -v` 确认编译器为
