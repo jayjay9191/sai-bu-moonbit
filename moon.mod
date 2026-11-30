@@ -11,7 +11,7 @@
 
 name = "jayjay9191/sai-bu-moonbit"
 
-version = "0.3.5"
+version = "0.3.6"
 
 readme = "README.mbt.md"
 

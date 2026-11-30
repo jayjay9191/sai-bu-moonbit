@@ -4,9 +4,9 @@
 
 > 曾用名：参赛管家（2026-11-16 改名）。
 
-Mooncakes 稳定版为 **0.3.5**。可运行 `moon add jayjay9191/sai-bu-moonbit@0.3.5` 安装。
+Mooncakes 稳定版为 **0.3.6**。可运行 `moon add jayjay9191/sai-bu-moonbit@0.3.6` 安装。
 赛簿用 MoonBit 回放历史台账、核查投稿资格并规划多赛事的材料与顺序。
-[0.3.5 发布说明](https://github.com/jayjay9191/sai-bu-moonbit/releases/tag/v0.3.5) · [最小验收命令](#十一月验收复跑)
+[0.3.6 发布说明](https://github.com/jayjay9191/sai-bu-moonbit/releases/tag/v0.3.6) · [最小验收命令](#十一月验收复跑)
 
 ## 第一次复跑 · 后补证据会改变历史结论吗
 
@@ -18,7 +18,7 @@ python scripts/verify_review.py --evidence-diff
 
 结果表显示：两种日期一起推进产生 **6 项变化**，其中 **1 项新增 P0**。只推进证据截止日，固定在 11 月 20 日审计则有 **0 项变化**。原始清单相同、只把审计日推到 11 月 30 日时，有 **12 项**理由因到期变化。脚本独立重算清单并验证差异可组合。本地预检使用归档的规则和证据，实际资格由赛事方确认。[归档来源](data/history/index.json) · [MoonBit 回放](ledger_replay.mbt) · [GitHub CI](https://github.com/jayjay9191/sai-bu-moonbit/actions/workflows/moon-test.yml)
 
-源码测试也核对同日补录与更正的先后顺序，以及证据截止日当天是否纳入记录。CI 另建空白工程，从 Mooncakes 安装 0.3.5，在 Native、JavaScript 和 Wasm GC 上运行随包提供的公开接口测试。
+源码测试也核对同日补录与更正的先后顺序，以及证据截止日当天是否纳入记录。CI 另建空白工程，从 Mooncakes 安装固定版本，在 Native、JavaScript 和 Wasm GC 上运行随包提供的公开接口测试。
 
 ## 十一月验收复跑
 
@@ -46,7 +46,7 @@ CI 固定使用 `1.0.0-rc1+3c0520448`，依次核对编译器版本、检查源�
 以及带空格和 Unicode 赛事名的 `trace` 与 `pack` 输出。
 异常输入测试覆盖日期顺序、重复选项、非 ASCII 数字和整数溢出，并核对诊断和退出码。
 
-从 0.3.1 起，显式日期日历、证据审计和规划均使用对应归档。也可下载 Mooncakes 的 0.3.5 源码包，
+从 0.3.1 起，显式日期日历、证据审计和规划均使用对应归档。也可下载 Mooncakes 的 0.3.6 源码包，
 在解压后的模块根目录执行上述两个验收命令。去掉 `--quick` 可复跑材料组合、投稿顺序和日历回归。
 多阶段截止支持原文中的斜杠和全角斜杠。回归案例核对了后续阶段、同日去重和暂定日期过滤。
 历史回放先校验快照中作品与目标的名称，再建立索引应用事件。重名或空名会报告证据错误。
@@ -70,7 +70,7 @@ python scripts/verify_review.py
 
 [规则、证据与投稿包完整案例](docs/worked-example-moda-dawn.md) · [可提交的投稿包复跑命令](#验收用投稿包样例)
 
-作为依赖可用 `moon add jayjay9191/sai-bu-moonbit@0.3.5`，公开接口见 [Mooncakes](https://mooncakes.io/docs/jayjay9191/sai-bu-moonbit)。
+作为依赖可用 `moon add jayjay9191/sai-bu-moonbit@0.3.6`，公开接口见 [Mooncakes](https://mooncakes.io/docs/jayjay9191/sai-bu-moonbit)。
 
 ### 验收用投稿包样例
 
@@ -474,7 +474,7 @@ MoonBit 参赛作品，目前没有外部用户。定价核验的 MoonBit 报名
 
 ```sh
 # 在自己的 MoonBit 项目里把赛簿装成依赖
-moon add jayjay9191/sai-bu-moonbit@0.3.5
+moon add jayjay9191/sai-bu-moonbit@0.3.6
 ```
 
 克隆仓库后可直接运行下面的命令。作品和比赛使用全名，含空格与符号时加引号。
