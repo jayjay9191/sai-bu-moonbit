@@ -82,6 +82,7 @@ fn recorded_deadline_dates(comp : Competition) -> Array[String] {
 ///|
 /// Export an all-day reminder for each verified upcoming stage with a recorded date.
 /// Keep the source deadline wording in DESCRIPTION, including staged times.
+/// Registered aliases share the official target's event identifiers.
 pub fn deadline_calendar(
   comps : Array[Competition],
   as_of : String,
@@ -126,7 +127,8 @@ pub fn deadline_calendar(
   for (stage_date, comp) in stages {
     let later = stage_date != comp.deadline_date
     let date = stage_date.replace_all(old="-", new="")
-    let key = if later { comp.name + "\n" + stage_date } else { comp.name }
+    let name = canonical_entry(comp.name)
+    let key = if later { name + "\n" + stage_date } else { name }
     let uid = sha256_hex(key) + "@sai-bu.invalid"
     if uids.contains(uid) {
       fail("calendar has duplicate event identifiers for " + comp.name)

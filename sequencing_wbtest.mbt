@@ -601,6 +601,22 @@ test "calendar rejects duplicate emitted identifiers" {
 }
 
 ///|
+test "calendar identifies official and short names as the same event" {
+  let name = "Qoder 高校创造力大赛"
+  let comp = order_fixture(name)
+  let short_name = { ..comp, name: "Qoder", }
+  let uid = "UID:" + sha256_hex(name) + "@sai-bu.invalid"
+  for target in [comp, short_name] {
+    let calendar = deadline_calendar([target], "2026-11-20")
+    assert_true(calendar.replace_all(old="\r\n ", new="").contains(uid))
+  }
+  let result = Ok(deadline_calendar([comp, short_name], "2026-11-20")) catch {
+    err => Err(err)
+  }
+  assert_true(result is Err(_))
+}
+
+///|
 test "material search matches a brute force oracle for every supported budget" {
   let date = date_to_days("2026-11-20")
   let work = order_work()
