@@ -4,6 +4,10 @@
 
 > 曾用名：参赛管家（2026-11-16 改名）。
 
+Mooncakes 稳定版为 **0.3.2**。可运行 `moon add jayjay9191/sai-bu-moonbit@0.3.2` 安装。
+赛簿用 MoonBit 回放历史台账、核查投稿资格并规划多赛事的材料与顺序。
+[0.3.2 发布说明](https://github.com/jayjay9191/sai-bu-moonbit/releases/tag/v0.3.2) · [最小验收命令](#十一月验收复跑)
+
 ## 十一月验收复跑
 
 安装 [MoonBit 官方工具链](https://www.moonbitlang.com/download)，用 `moonc -v` 确认编译器为
@@ -32,7 +36,7 @@ CI 固定使用 `1.0.0-rc1+3c0520448`，依次核对编译器版本、检查源�
 多阶段截止支持原文中的斜杠和全角斜杠。回归案例核对了后续阶段、同日去重和暂定日期过滤。
 历史回放先校验快照中作品与目标的名称，再建立索引应用事件。重名或空名会报告证据错误。
 v0.3.0 新增了双日期回放、规则生效顺序修正和预检差异。
-[v0.3.0 发布记录](https://github.com/jayjay9191/sai-bu-moonbit/releases/tag/v0.3.0) · [台账验证](https://github.com/jayjay9191/sai-bu-moonbit/actions/workflows/moon-test.yml) · [快照来源](data/history/index.json) · [许可证](LICENSE)
+[台账验证](https://github.com/jayjay9191/sai-bu-moonbit/actions/workflows/moon-test.yml) · [快照来源](data/history/index.json) · [许可证](LICENSE)
 
 ## 投稿判断示例
 
