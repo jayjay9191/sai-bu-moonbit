@@ -4,15 +4,19 @@
 
 - **420 项手写测试**，加 109 项生成断言。Native、JavaScript、Wasm GC 各通过 529 项。
 - **21 个投稿目标、4 件作品**。独立复跑核对历史截点、材料组合和投稿包。11 月 20 日至 23 日的已归档证据使 6 个包的判断或理由发生变化。
-- [一分钟复跑](#第一次复跑--后补证据会改变历史结论吗) · [日历规范 RFC 5545](https://www.rfc-editor.org/rfc/rfc5545.html) · [Mooncakes 0.3.6](https://mooncakes.io/docs/jayjay9191/sai-bu-moonbit) · [GitHub CI](https://github.com/jayjay9191/sai-bu-moonbit/actions/workflows/moon-test.yml)
+- [一分钟复跑](#第一次复跑--后补证据会改变历史结论吗) · [日历规范 RFC 5545](https://www.rfc-editor.org/rfc/rfc5545.html) · [GitHub v0.4.0](https://github.com/jayjay9191/sai-bu-moonbit/releases/tag/v0.4.0) · [Mooncakes 0.3.6](https://mooncakes.io/docs/jayjay9191/sai-bu-moonbit) · [GitHub CI](https://github.com/jayjay9191/sai-bu-moonbit/actions/workflows/moon-test.yml)
 
 > 曾用名：参赛管家（2026-11-16 改名）。
 
 Mooncakes 稳定版为 **0.3.6**。可运行 `moon add jayjay9191/sai-bu-moonbit@0.3.6` 安装。
 赛簿用 MoonBit 回放历史台账、核查投稿资格并规划多赛事的材料与顺序。
-[0.3.6 发布说明](https://github.com/jayjay9191/sai-bu-moonbit/releases/tag/v0.3.6) · [最小验收命令](#十一月验收复跑)
+[0.4.0 发布说明](https://github.com/jayjay9191/sai-bu-moonbit/releases/tag/v0.4.0) · [最小验收命令](#十一月验收复跑)
 
 **[冲突审计子包 0.1.0](ecosystem/conflict-audit/README.md)**。逐个返回比赛目标的阻断、待复核或无冲突结论，附上可追溯的理由。
+
+**[冲突检测子包 0.1.0](ecosystem/conflict-detection/README.md)**。检查日程重叠、同日任务超额和材料互斥，附 24 项测试和三类冲突示例。
+
+[64 秒验收演示](docs/demo/ledger-review-64s.mp4) · [GIF 预览](docs/demo/ledger-preview.gif)
 
 ## 第一次复跑 · 后补证据会改变历史结论吗
 

@@ -1,0 +1,5 @@
+import {
+  "jayjay9191/sai-bu-conflict-detection" @detect,
+}
+
+pkgtype(kind: "executable")

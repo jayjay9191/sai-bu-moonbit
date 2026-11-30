@@ -1,0 +1,64 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "jayjay9191/sai-bu-conflict-detection"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn daily_overloads(Array[Slot], Timing, Int32) -> Array[DayLoad] raise InputError
+
+pub fn material_conflicts(Array[Claim]) -> Array[MaterialConflict] raise InputError
+
+pub fn overlaps(Array[Slot]) -> Array[Overlap] raise InputError
+
+// Errors
+#derive(@debug.Debug)
+pub suberror InputError {
+  InvalidSlot(String)
+  DuplicateTarget(String)
+  InvalidCapacity(Int32)
+  InvalidClaim(String, String)
+  DuplicateClaim(String, String)
+}
+
+// Types and methods
+pub(all) struct Claim {
+  material : String
+  target : String
+  exclusive : Bool
+}
+
+pub(all) struct DayLoad {
+  day : Int32
+  targets : Array[String]
+}
+
+pub(all) struct MaterialConflict {
+  material : String
+  first : String
+  second : String
+}
+
+pub(all) struct Overlap {
+  first : String
+  second : String
+  starts_at : Int32
+  ends_at : Int32
+}
+
+pub(all) struct Slot {
+  target : String
+  starts_at : Int32
+  ends_at : Int32
+  deadline : Int32?
+}
+
+pub(all) enum Timing {
+  Start
+  Deadline
+}
+
+// Type aliases
+
+// Traits
