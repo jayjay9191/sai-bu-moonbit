@@ -361,7 +361,8 @@ fn cmd_order_exact(args : Array[String]) -> Unit {
         collecting_selected = true
         continue
       }
-      guard comps.iter().find_first(row => row.name == args[i]) is Some(comp) else {
+      guard comps.iter().find_first(row => row.matches_name(args[i]))
+        is Some(comp) else {
         fail("未找到目标：" + args[i])
       }
       targets.push(comp)
@@ -397,7 +398,11 @@ fn cmd_order_exact(args : Array[String]) -> Unit {
     println(result.stringify())
   } catch {
     err => {
-      eprintln("精确顺序规划失败：" + err.to_string())
+      let detail = match err {
+        @lib.InvalidSequence(message) => message
+        _ => err.to_string()
+      }
+      eprintln("精确顺序规划失败：" + detail)
       @env.exit(2)
     }
   }

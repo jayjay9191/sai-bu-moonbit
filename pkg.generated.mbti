@@ -179,6 +179,7 @@ pub(all) struct Competition {
   materials : Array[String]
   note : String
 }
+pub fn Competition::matches_name(Self, String) -> Bool
 
 pub struct Conflict {
   level : String

@@ -59,12 +59,12 @@ pub fn work_by_name(name : String) -> Work? {
 }
 
 ///|
+/// Match the exact name or a registered historical alias for the same target.
+pub fn Competition::matches_name(self : Competition, name : String) -> Bool {
+  same_entry(self.name, name)
+}
+
+///|
 pub fn competition_by_name(name : String) -> Competition? {
-  let comps = all_competitions()
-  for i in 0..<comps.length() {
-    if comps[i].name == name {
-      return Some(comps[i])
-    }
-  }
-  None
+  all_competitions().iter().find_first(comp => comp.matches_name(name))
 }

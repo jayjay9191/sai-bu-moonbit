@@ -445,6 +445,10 @@ def main():
     assert all(row["completed"] == 0 and row.get("lost_steps") is None and row["blockers"]
                for row in first_choices.values())
     assert any("首次发布冲突" in reason for row in exact["remaining"] for reason in row["reasons"])
+    aliases = ("Qoder", "AI PLAY", names[2])
+    assert json.loads(run("order-exact", "第零次黎明", "2026-11-20", *aliases)) == exact
+    duplicate = invoke("order-exact", "第零次黎明", "2026-11-20", names[0], aliases[0])
+    assert duplicate.returncode == 2 and not duplicate.stdout and "目标名重复" in duplicate.stderr
     assert run("order-exact", "第零次黎明", "2026-11-20", names[0], names[0], success=False) == ""
     constrained = json.loads(run("order-exact", "第零次黎明", "2026-11-20", *names, "--must", names[0]))
     assert constrained["with_required"] == dict(requested=[names[0]], steps=[], optimal_order_count=0,
@@ -455,6 +459,8 @@ def main():
     replay = json.loads(run("order-replay", "第零次黎明", "2026-11-20", *names, "--prefix", names[0], names[1]))
     assert replay["applied"] == [] and replay.get("continuation") is None
     assert replay["blocked"] == next(row for row in exact["remaining"] if row["name"] == names[0])
+    assert json.loads(run("order-replay", "第零次黎明", "2026-11-20", *aliases,
+                          "--prefix", *aliases[:2])) == replay
     assert run("order-replay", "第零次黎明", "2026-11-20", *names, "--prefix", success=False) == ""
     print("PASS exact shortlist and prefix replay preserve recorded blockers")
     demo = run("order-demo")
