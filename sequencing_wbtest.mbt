@@ -827,7 +827,7 @@ test "exact shortlist keeps targets that become legal after platform publication
   assert_eq(best.steps, ["B", "A"])
   assert_eq(best.remaining.length(), 0)
   assert_eq(work.first_public_date, "")
-  let oversized = Array::makei(8, i => order_fixture(i.to_string()))
+  let oversized = Array::makei(11, i => order_fixture(i.to_string()))
   let result = Ok(plan_exact_shortlist(work, oversized, today)) catch {
     err => Err(err)
   }
@@ -850,6 +850,54 @@ test "exact shortlist counts every permutation at the seven-target boundary" {
   let plans = plan_order_material_choices(work, competitions, today, 3, [])
   assert_true(plans.all(plan => plan.unwrap().optimal_order_count == expected))
   assert_true(plans.all(plan => plan.unwrap().plan.steps == targets))
+}
+
+///|
+test "ten targets count all permutations and retain deterministic replay" {
+  let names = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]
+  let targets = names.rev().map(name => order_fixture(name))
+  let work = order_work()
+  let today = date_to_days("2026-11-20")
+  let best = plan_exact_shortlist(work, targets, today)
+  assert_eq(best.steps, names)
+  assert_eq(best.optimal_order_count, 3628800)
+  assert_eq(best.required_targets, names)
+  assert_eq(best.possible_targets, names)
+  assert_true(best.first_choices.all(choice => choice.completed == 10))
+  assert_true(
+    best.drop_impacts.all(impact => {
+      impact.completed == 9 && impact.lost_steps == 1
+    }),
+  )
+  let prefix = ["J", "B", "A"]
+  let replay = replay_submission_prefix(work, targets, today, prefix)
+  assert_eq(replay.applied.map(step => step.name), prefix)
+  let continuation = replay.continuation.unwrap()
+  assert_eq(continuation.steps, ["C", "D", "E", "F", "G", "H", "I"])
+  assert_eq(continuation.optimal_order_count, 5040)
+}
+
+///|
+test "ten targets retain both alternatives for incompatible first submissions" {
+  let names = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]
+  let targets = names
+    .rev()
+    .map(name => order_fixture(name, first=name == "B" || name == "F"))
+  let best = plan_exact_shortlist(
+    order_work(),
+    targets,
+    date_to_days("2026-11-20"),
+    must_include=["F", "B"],
+  )
+  assert_eq(best.steps, ["B", "A", "C", "D", "E", "G", "H", "I", "J"])
+  assert_eq(best.optimal_order_count, 80640)
+  assert_eq(best.required_targets, ["A", "C", "D", "E", "G", "H", "I", "J"])
+  assert_eq(best.possible_targets, names)
+  let required = best.with_required.unwrap()
+  assert_eq(required.optimal_order_count, 0)
+  assert_eq(required.conflict_cores, [["B", "F"]])
+  assert_eq(required.minimal_waivers, [["B"], ["F"]])
+  assert_eq(required.waiver_routes.map(route => route.steps[0]), ["F", "B"])
 }
 
 ///|
@@ -946,12 +994,18 @@ test "exact shortlist matches a mixed seven-target oracle" {
 }
 
 ///|
-test "bench exact shortlist with seven compatible targets" (it : @bench.T) {
+test "bench exact shortlist at seven and ten compatible targets" (it : @bench.T) {
   let work = order_work()
-  let names = ["A", "B", "C", "D", "E", "F", "G"]
+  let names = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]
   let targets = names.map(name => order_fixture(name))
+  let seven = targets[:7].to_owned()
   let today = date_to_days("2026-11-20")
-  it.bench(fn() { it.keep(try! plan_exact_shortlist(work, targets, today)) })
+  it.bench(name="seven compatible targets", fn() {
+    it.keep(try! plan_exact_shortlist(work, seven, today))
+  })
+  it.bench(name="ten compatible targets", fn() {
+    it.keep(try! plan_exact_shortlist(work, targets, today))
+  })
 }
 
 ///|

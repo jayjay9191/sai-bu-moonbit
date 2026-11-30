@@ -207,10 +207,10 @@ fn print_usage() -> Unit {
     "materials-plan <作品名> <日期> <材料预算0-3|frontier|frontier-json|explain|explain-json>：优先补齐可复用材料",
   )
   println(
-    "order-exact <作品名> <日期> [--known-on 证据截止日] <目标1> [目标2 ...] [--must 必选目标 ...]：精确搜索 1 至 7 个目标的同日顺序",
+    "order-exact <作品名> <日期> [--known-on 证据截止日] <目标1> [目标2 ...] [--must 必选目标 ...]：精确搜索 1 至 10 个目标的同日顺序",
   )
   println(
-    "order-replay <作品名> <日期> [--known-on 证据截止日] <目标1> [目标2 ...] --prefix <首项> [后续步骤 ...]：逐步模拟前缀并搜索余下路线",
+    "order-replay <作品名> <日期> [--known-on 证据截止日] <目标1> [目标2 ...] --prefix <首项> [后续步骤 ...]：逐步模拟前缀并搜索余下路线，最多 10 个目标",
   )
   println(
     "order-materials <作品名> <日期> [--known-on 证据截止日] <预算0-3> <目标 ...> [--prefix 前缀 ...]：同时规划共用材料和合法顺序",
@@ -345,7 +345,7 @@ fn cmd_order_exact(args : Array[String]) -> Unit {
     let separator = if replay || materials { "--prefix" } else { "--must" }
     if args.length() <= first_target || !@lib.is_valid_date(args[2]) {
       fail(
-        "请填写作品名、YYYY-MM-DD 日期及 1 至 7 个短名单目标。order-materials 在日期后还需要预算 0 至 3。",
+        "请填写作品名、YYYY-MM-DD 日期及短名单目标。order-materials 最多接受 7 个目标，日期后还需要预算 0 至 3。",
       )
     }
     let date = args[2]

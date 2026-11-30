@@ -1,4 +1,7 @@
 ///|
+let max_exact_targets : Int32 = 10
+
+///|
 #derive(ToJson)
 pub(all) struct ExactFirstChoice {
   name : String
@@ -25,7 +28,7 @@ pub(all) struct ExactWaiverRoute {
 ///|
 priv struct ReachedRoute {
   steps : Array[String]
-  priority : Int32
+  priority : Int64
 }
 
 ///|
@@ -79,8 +82,8 @@ pub fn plan_exact_shortlist(
   today : Int32,
   must_include~ : Array[String] = [],
 ) -> ExactSubmissionOrder raise SequenceError {
-  if comps.length() > 7 {
-    raise InvalidSequence("精确顺序规划最多接受 7 个目标")
+  if comps.length() > max_exact_targets {
+    raise InvalidSequence("精确顺序规划最多接受 10 个目标")
   }
   validate_planning_targets(comps)
   let pending = comps.copy()
@@ -121,9 +124,11 @@ pub fn plan_exact_shortlist(
     must_mask = must_mask | bit
   }
   let count = 1 << pending.length()
+  // Route digits are 1-based. At ten targets the key is below 11^10.
+  let radix = (pending.length() + 1).to_int64()
   let routes : Array[ReachedRoute?] = Array::make(count, None)
   let states : Array[ShortlistState?] = Array::make(count, None)
-  let initial : ReachedRoute = { steps: [], priority: 0, }
+  let initial : ReachedRoute = { steps: [], priority: 0L, }
   states[0] = Some({ route: initial, work, orders: 1, first_choices: 0, })
   let mut best_required = initial
   let mut required_count = 0
@@ -198,9 +203,8 @@ pub fn plan_exact_shortlist(
       let orders = state.orders + prior.map(s => s.orders).unwrap_or(0)
       let first_choices = (if used == 0 { bit } else { state.first_choices }) |
         prior.map(s => s.first_choices).unwrap_or(0)
-      // At most seven targets. Each base-8 digit is the sorted target rank
-      // plus one, so equal-length witnesses compare in deadline/name order.
-      let priority = route.priority * 8 + i + 1
+      // Equal-length witnesses compare in deadline/name order.
+      let priority = route.priority * radix + (i + 1).to_int64()
       states[next] = Some(
         if prior is Some(previous) && previous.route.priority < priority {
           { ..previous, orders, first_choices, }
@@ -368,9 +372,9 @@ pub fn replay_submission_prefix(
   today : Int32,
   prefix : Array[String],
 ) -> ExactPrefixReplay raise SequenceError {
-  if targets.length() > 7 || prefix.length() > 7 {
+  if targets.length() > max_exact_targets || prefix.length() > max_exact_targets {
     raise InvalidSequence(
-      "精确重放最多接受 7 个目标和 7 个前缀步骤",
+      "精确重放最多接受 10 个目标和 10 个前缀步骤",
     )
   }
   validate_planning_targets(targets)

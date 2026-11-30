@@ -484,6 +484,16 @@ def main():
     assert json.loads(run("order-replay", "第零次黎明", "2026-11-20", *aliases,
                           "--prefix", *aliases[:2])) == replay
     assert run("order-replay", "第零次黎明", "2026-11-20", *names, "--prefix", success=False) == ""
+    archive = json.loads((ROOT / "data/history/2026-11-20.json").read_text(encoding="utf-8"))
+    archived = [row["name"] for row in archive["competitions"][:11]]
+    wide = json.loads(run("order-exact", "第零次黎明", "2026-11-20", *archived[:10]))
+    assert {choice["name"] for choice in wide["first_choices"]} == set(archived[:10])
+    wide_replay = json.loads(run("order-replay", "第零次黎明", "2026-11-20",
+                                 *archived[:10], "--prefix", archived[0]))
+    assert wide_replay["blocked"]["name"] == archived[0]
+    for command, suffix in (("order-exact", ()), ("order-replay", ("--prefix", archived[0]))):
+        overflow = invoke(command, "第零次黎明", "2026-11-20", *archived, *suffix)
+        assert overflow.returncode == 2 and not overflow.stdout and "最多接受 10 个目标" in overflow.stderr
     print("PASS exact shortlist and prefix replay preserve recorded blockers")
     demo = run("order-demo")
     assert "合成案例" in demo and "未投稿 | 材料齐备" in demo
