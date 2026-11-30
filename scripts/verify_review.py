@@ -20,6 +20,34 @@ def run(*args, success=True):
     return result.stdout
 
 
+def verify_cli_entry_points():
+    default = run()
+    sections = ("-- 投稿目标台账", "-- 冲突检测：《第零次黎明》",
+                "-- 截止撞期提醒", "-- 投稿包：黎明 → 魔搭")
+    assert default.startswith("== 赛簿")
+    order = [default.index(section) for section in sections]
+    assert order == sorted(order)
+    assert run("list").splitlines()[0] == next(
+        line for line in default.splitlines() if line.startswith(sections[0]))
+
+    help_text = run("help")
+    assert "用法：moon run cmd/main" in help_text
+    for args in (("-h",), ("--help",), ("--", "help")):
+        assert run(*args) == help_text
+    unknown = run("unknown-command-fixture", success=False)
+    assert unknown == "未知子命令：unknown-command-fixture\n" + help_text
+
+    assert "通过：0 个问题" in run("validate")
+    work, target = "第零次黎明", "魔搭 AI+∞ 第三期「AI 造游戏」"
+    assert "用法：trace <作品名> <目标名>" in run("trace", work)
+    trace = run("trace", work, target)
+    assert f"引用校验追踪：{work} → {target}" in trace
+    assert "最短阻断链：首次发布 → 不可提交（P0）" in trace
+    for output in (trace, run("pack", work, target)):
+        assert "== 投稿包认证 ==" in output and "认证结论：不可提交" in output
+    print("PASS CLI entry: default pipeline, help aliases, unknown exit 2, validation and Unicode trace/pack")
+
+
 def verify_calendar():
     args = ["moon", "run", "cmd/main", "--", "calendar", "2026-11-20"]
     result = subprocess.run(args, cwd=ROOT, capture_output=True, timeout=90, check=True)
@@ -352,10 +380,12 @@ def verify_historical_preflight():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--quick", action="store_true", help="verify archived preflights, their differences and explicit-date planning")
+    parser.add_argument("--quick", action="store_true",
+                        help="verify CLI entry, archived preflights and explicit-date planning")
     args = parser.parse_args()
     if not __debug__:
         parser.error("enable Python assertions (remove -O or PYTHONOPTIMIZE)")
+    verify_cli_entry_points()
     verify_historical_planning()
     verify_historical_calendar()
     verify_historical_evidence()
@@ -363,7 +393,6 @@ def main():
         print("Manifest SHA-256:", verify_historical_preflight())
         return
     verify_real_material_choices()
-    assert "用法" in run("help")
     verify_calendar()
     audit = run("audit-evidence", "2026-11-20")
     assert "规则证据：6条；结论：84项；完整性问题：8项" in audit
