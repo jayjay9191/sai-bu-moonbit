@@ -8,6 +8,17 @@ Mooncakes 稳定版为 **0.3.4**。可运行 `moon add jayjay9191/sai-bu-moonbit
 赛簿用 MoonBit 回放历史台账、核查投稿资格并规划多赛事的材料与顺序。
 [0.3.4 发布说明](https://github.com/jayjay9191/sai-bu-moonbit/releases/tag/v0.3.4) · [最小验收命令](#十一月验收复跑)
 
+## 评审先看一条资格变化
+
+11 月 20 日至 23 日，赛簿在归档的 **84 个投稿包**中发现 **6 项判断或理由变化**，有 **1 项新增 P0**。新增项是《验价尺》对魔搭赛事的本地首发预检。固定在 11 月 20 日审计时，11 月 23 日才收录且发生日未知的报名证据不会提前生效。
+
+```sh
+moon run cmd/main -- preflight-diff 2026-11-20 2026-11-23
+python scripts/verify_review.py --evidence-diff
+```
+
+第一条命令返回带日期、原因和清单 SHA-256 的差异 JSON。第二条命令从归档 JSON 独立重算清单，并验证三段差异可合成同一结果。本地预检使用仓库归档的规则及证据，实际资格由赛事方确认。[归档来源](data/history/index.json) · [MoonBit 回放](ledger_replay.mbt) · [GitHub CI](https://github.com/jayjay9191/sai-bu-moonbit/actions/workflows/moon-test.yml)
+
 ## 十一月验收复跑
 
 安装 [MoonBit 官方工具链](https://www.moonbitlang.com/download)，用 `moonc -v` 确认编译器为

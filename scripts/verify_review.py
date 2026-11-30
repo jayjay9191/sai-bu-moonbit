@@ -309,6 +309,7 @@ def verify_preflight_diff(prior, current):
 
     result = json.loads(run("preflight-diff", "2026-11-20", "2026-11-23"))
     assert (result["before_date"], result["after_date"]) == ("2026-11-20", "2026-11-23")
+    assert len(result["changes"]) == 6
     assert result["before_manifest"] in prior and result["after_manifest"] in current
     keys, p0_before, p0_after = set(), set(), set()
     for row in result["changes"]:
@@ -420,11 +421,17 @@ def verify_historical_preflight():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--quick", action="store_true",
-                        help="verify CLI entry, archived preflights and explicit-date planning")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--quick", action="store_true",
+                       help="verify CLI entry, archived preflights and explicit-date planning")
+    modes.add_argument("--evidence-diff", action="store_true",
+                       help="run only the archived preflight and evidence difference replay")
     args = parser.parse_args()
     if not __debug__:
         parser.error("enable Python assertions (remove -O or PYTHONOPTIMIZE)")
+    if args.evidence_diff:
+        print("Manifest SHA-256:", verify_historical_preflight())
+        return
     verify_cli_entry_points()
     verify_cli_invalid_inputs()
     verify_historical_planning()
