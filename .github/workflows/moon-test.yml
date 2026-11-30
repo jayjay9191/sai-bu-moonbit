@@ -78,3 +78,8 @@ jobs:
           export PATH="$HOME/.moon/bin:$PATH"
           python3 -m unittest discover -s tests_py
           python3 scripts/verify_review.py
+      - name: Parse calendar exports with an independent client
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          python3 -m pip install --only-binary=:all: 'icalendar==7.3.2'
+          python3 scripts/verify_calendar_interop.py

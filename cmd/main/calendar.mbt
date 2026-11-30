@@ -55,20 +55,49 @@ fn cmd_calendar(args : Array[String]) -> Unit {
       days~,
       alarm_days=alarm_days.unwrap_or([]),
     )
-    @async.run_async_main(async fn() {
-      @stdio.stdout.write(@utf8.encode(calendar)) catch {
-        _ => {
-          eprintln("日历输出失败")
-          @env.exit(2)
-        }
-      }
-    })
+    write_calendar(calendar)
   } catch {
     err => {
       eprintln("日历导出失败：" + err.to_string())
       @env.exit(2)
     }
   }
+}
+
+///|
+#cfg(target="native")
+fn write_calendar(calendar : String) -> Unit {
+  @async.run_async_main(async fn() {
+    @stdio.stdout.write(@utf8.encode(calendar)) catch {
+      _ => report_calendar_write_failure()
+    }
+  })
+}
+
+///|
+#cfg(target="js")
+fn write_calendar(calendar : String) -> Unit {
+  if !write_calendar_to_node_stdout(calendar) {
+    report_calendar_write_failure()
+  }
+}
+
+///|
+#cfg(target="js")
+extern "js" fn write_calendar_to_node_stdout(calendar : String) -> Bool =
+  #|(calendar) => {
+  #|  try {
+  #|    require("node:fs").writeFileSync(process.stdout.fd, calendar, "utf8");
+  #|    return true;
+  #|  } catch (_) {
+  #|    return false;
+  #|  }
+  #|}
+
+///|
+fn report_calendar_write_failure() -> Unit {
+  eprintln("日历输出失败")
+  @env.exit(2)
 }
 
 ///|
