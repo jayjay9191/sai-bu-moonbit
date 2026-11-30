@@ -18,7 +18,9 @@ fn cmd_calendar(args : Array[String]) -> Unit {
       if raw.is_empty() || !raw.to_array().iter().all(ch => ch.is_ascii_digit()) {
         fail("--days 须为正整数")
       }
-      let value = @string.parse_int64(raw)
+      let value = @string.parse_int64(raw) catch {
+        _ => fail("--days 须为正整数")
+      }
       if value <= 0L || value > 2147483647L {
         fail("--days 须为正整数")
       }

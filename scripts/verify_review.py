@@ -13,9 +13,13 @@ from generate_data import COMP_FIELDS, WORK_FIELDS
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def invoke(*args):
+    return subprocess.run(["moon", "run", "cmd/main", "--", *args], cwd=ROOT,
+                          capture_output=True, text=True, encoding="utf-8", timeout=90)
+
+
 def run(*args, success=True):
-    result = subprocess.run(["moon", "run", "cmd/main", "--", *args], cwd=ROOT,
-                            capture_output=True, text=True, encoding="utf-8", timeout=90)
+    result = invoke(*args)
     assert result.returncode == (0 if success else 2), result.stdout + result.stderr
     return result.stdout
 
@@ -46,6 +50,27 @@ def verify_cli_entry_points():
     for output in (trace, run("pack", work, target)):
         assert "== 投稿包认证 ==" in output and "认证结论：不可提交" in output
     print("PASS CLI entry: default pipeline, help aliases, unknown exit 2, validation and Unicode trace/pack")
+
+
+def verify_cli_invalid_inputs():
+    for args, diagnostic in (
+        (("calendar", "2026-11-20", "--days", "9223372036854775808"), "--days 须为正整数"),
+        (("calendar", "2026-11-20", "--days", "１２"), "--days 须为正整数"),
+        (("calendar", "2026-11-20", "--days", "2", "--days", "3"), "用法：calendar"),
+        (("preflight-diff",), "用法：preflight-diff"),
+        (("preflight-diff", "2026-11-20", "2026-11-23", "--audit-on", "2026-11-21"), "日期须有效"),
+    ):
+        result = invoke(*args)
+        assert result.returncode == 2 and not result.stdout, (args, result)
+        assert diagnostic in result.stderr, (args, result.stderr)
+    for args, diagnostic in (
+        (("1", "10", "5", "12", "yes"), "用法：itch-zip"),
+        (("1", "9223372036854775808", "5", "12", "1"), "ZIP 指标须为整数"),
+    ):
+        result = invoke("itch-zip", *args)
+        assert result.returncode == 2 and diagnostic in result.stdout, (args, result)
+        assert "包体认证通过" not in result.stdout
+    print("PASS invalid CLI input: overflow, non-ASCII digits, repeated flags and invalid argument shapes")
 
 
 def verify_calendar():
@@ -386,6 +411,7 @@ def main():
     if not __debug__:
         parser.error("enable Python assertions (remove -O or PYTHONOPTIMIZE)")
     verify_cli_entry_points()
+    verify_cli_invalid_inputs()
     verify_historical_planning()
     verify_historical_calendar()
     verify_historical_evidence()
