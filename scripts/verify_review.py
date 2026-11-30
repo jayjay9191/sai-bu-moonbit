@@ -223,6 +223,21 @@ def verify_historical_planning():
         assert run(command, "第零次黎明", "2026-11-15", "3", platform, success=False) == ""
         assert len(json.loads(run(command, "第零次黎明", "2026-11-20", "3", platform))) == 4
 
+    for command, operands in (
+        ("order-exact", (target, "--must", target)),
+        ("order-replay", (target, "--prefix", target)),
+        ("order-materials", ("2", target)),
+        ("order-material-options", ("2", target, "--prefix", target)),
+    ):
+        early = json.loads(run(command, work, "2026-11-20", *operands))
+        # The record arrived on the 23rd with no known effective date.
+        # Later knowledge must not backfill a submission into the 20th.
+        assert json.loads(run(command, work, "2026-11-20", "--known-on", "2026-11-23", *operands)) == early
+        assert json.loads(run(command, work, "2026-11-23", "--known-on", "2026-11-23", *operands)) == \
+            json.loads(run(command, work, "2026-11-23", *operands))
+        invalid = invoke(command, work, "2026-11-20", "--known-on", "2026-11-19", *operands)
+        assert invalid.returncode == 2 and not invalid.stdout and "不早于审计日" in invalid.stderr
+
     print("PASS six dated planners use recorded work, target and submission evidence")
 
 

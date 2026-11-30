@@ -207,16 +207,16 @@ fn print_usage() -> Unit {
     "materials-plan <作品名> <日期> <材料预算0-3|frontier|frontier-json|explain|explain-json>：优先补齐可复用材料",
   )
   println(
-    "order-exact <作品名> <日期> <目标1> [目标2 ...] [--must 必选目标 ...]：精确搜索 1 至 7 个目标的同日顺序",
+    "order-exact <作品名> <日期> [--known-on 证据截止日] <目标1> [目标2 ...] [--must 必选目标 ...]：精确搜索 1 至 7 个目标的同日顺序",
   )
   println(
-    "order-replay <作品名> <日期> <目标1> [目标2 ...] --prefix <首项> [后续步骤 ...]：逐步模拟前缀并搜索余下路线",
+    "order-replay <作品名> <日期> [--known-on 证据截止日] <目标1> [目标2 ...] --prefix <首项> [后续步骤 ...]：逐步模拟前缀并搜索余下路线",
   )
   println(
-    "order-materials <作品名> <日期> <预算0-3> <目标 ...> [--prefix 前缀 ...]：同时规划共用材料和合法顺序",
+    "order-materials <作品名> <日期> [--known-on 证据截止日] <预算0-3> <目标 ...> [--prefix 前缀 ...]：同时规划共用材料和合法顺序",
   )
   println(
-    "order-material-options <作品名> <日期> <预算0-3> <目标 ...> [--prefix ...]：返回并列路线和必需材料",
+    "order-material-options <作品名> <日期> [--known-on 证据截止日] <预算0-3> <目标 ...> [--prefix ...]：返回并列路线和必需材料",
   )
   println("help：显示本帮助")
 }
@@ -224,11 +224,12 @@ fn print_usage() -> Unit {
 ///|
 fn ledger_visible_on(
   day : String?,
+  known_on~ : String? = None,
 ) -> (Array[@lib.Competition], Array[@lib.Work]) raise {
   guard day is Some(date) else {
     return (@lib.all_competitions(), @lib.all_works())
   }
-  let replay = @lib.recorded_ledger_at(date) catch {
+  let replay = @lib.recorded_ledger_as_of(date, known_on.unwrap_or(date)) catch {
     @lib.NoLedgerCheckpoint(_) =>
       fail("没有覆盖 " + date + " 的台账快照")
     @lib.InvalidLedgerEvidence(message) =>
@@ -338,14 +339,26 @@ fn cmd_order_exact(args : Array[String]) -> Unit {
     let replay = args[0] == "order-replay"
     let choices = args[0] == "order-material-options"
     let materials = args[0] == "order-materials" || choices
-    let first_target = if materials { 4 } else { 3 }
+    let retrospective = args.length() > 3 && args[3] == "--known-on"
+    let first_operand = if retrospective { 5 } else { 3 }
+    let first_target = if materials { first_operand + 1 } else { first_operand }
     let separator = if replay || materials { "--prefix" } else { "--must" }
     if args.length() <= first_target || !@lib.is_valid_date(args[2]) {
       fail(
         "请填写作品名、YYYY-MM-DD 日期及 1 至 7 个短名单目标。order-materials 在日期后还需要预算 0 至 3。",
       )
     }
-    let (comps, works) = ledger_visible_on(Some(args[2]))
+    let date = args[2]
+    let known_on = if retrospective {
+      let cutoff = args[4]
+      if !@lib.is_valid_date(cutoff) || cutoff < date {
+        fail("--known-on 须为有效日期，且不早于审计日")
+      }
+      Some(cutoff)
+    } else {
+      None
+    }
+    let (comps, works) = ledger_visible_on(Some(date), known_on~)
     guard works.iter().find_first(row => row.name == args[1]) is Some(work) else {
       fail("未找到作品：" + args[1])
     }
@@ -373,9 +386,9 @@ fn cmd_order_exact(args : Array[String]) -> Unit {
         "请填写短名单，并为 --must 或 --prefix 填写至少一个目标",
       )
     }
-    let today = @lib.date_to_days(args[2])
+    let today = @lib.date_to_days(date)
     let result = if materials {
-      let budget = @string.parse_int(args[3])
+      let budget = @string.parse_int(args[first_operand])
       if choices {
         let rows = @lib.plan_order_material_choices(
           work, targets, today, budget, selected,
