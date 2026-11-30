@@ -8,16 +8,15 @@ Mooncakes 稳定版为 **0.3.5**。可运行 `moon add jayjay9191/sai-bu-moonbit
 赛簿用 MoonBit 回放历史台账、核查投稿资格并规划多赛事的材料与顺序。
 [0.3.5 发布说明](https://github.com/jayjay9191/sai-bu-moonbit/releases/tag/v0.3.5) · [最小验收命令](#十一月验收复跑)
 
-## 评审先看一条资格变化
+## 第一次复跑 · 后补证据会改变历史结论吗
 
-11 月 20 日至 23 日，赛簿在归档的 **84 个投稿包**中发现 **6 项判断或理由变化**，有 **1 项新增 P0**。新增项是《验价尺》对魔搭赛事的本地首发预检。固定在 11 月 20 日审计时，11 月 23 日才收录且发生日未知的报名证据不会提前生效。
+用仓库内的归档分别调整审计日和证据截止日，查看哪些变化来自新证据，哪些来自赛事到期。
 
 ```sh
-moon run cmd/main -- preflight-diff 2026-11-20 2026-11-23
 python scripts/verify_review.py --evidence-diff
 ```
 
-第一条命令返回带日期、原因和清单 SHA-256 的差异 JSON。第二条命令从归档 JSON 独立重算清单，并验证三段差异可合成同一结果。本地预检使用仓库归档的规则及证据，实际资格由赛事方确认。[归档来源](data/history/index.json) · [MoonBit 回放](ledger_replay.mbt) · [GitHub CI](https://github.com/jayjay9191/sai-bu-moonbit/actions/workflows/moon-test.yml)
+结果表显示：两种日期一起推进产生 **6 项变化**，其中 **1 项新增 P0**。只推进证据截止日，固定在 11 月 20 日审计则有 **0 项变化**。原始清单相同、只把审计日推到 11 月 30 日时，有 **12 项**理由因到期变化。脚本独立重算清单并验证差异可组合。本地预检使用归档的规则和证据，实际资格由赛事方确认。[归档来源](data/history/index.json) · [MoonBit 回放](ledger_replay.mbt) · [GitHub CI](https://github.com/jayjay9191/sai-bu-moonbit/actions/workflows/moon-test.yml)
 
 源码测试也核对同日补录与更正的先后顺序，以及证据截止日当天是否纳入记录。CI 另建空白工程，从 Mooncakes 安装 0.3.5，在 Native、JavaScript 和 Wasm GC 上运行随包提供的公开接口测试。
 

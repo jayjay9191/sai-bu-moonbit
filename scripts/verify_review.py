@@ -386,6 +386,12 @@ def verify_preflight_diff(prior, current):
         assert run("preflight-diff", *dates, success=False) == ""
     print(f"PASS preflight diff: {len(added)} additions, {len(removed)} removals, "
           f"{len(result['changes'])} changed pairs in the latest comparison, one new P0")
+    work, competition = next(iter(p0_after))
+    print("\n对照条件 | 判断或理由变化 | 关键发现")
+    print(f"审计和证据日期均从 11-20 推到 11-23 | {len(result['changes'])} | "
+          f"新增 P0：{work} → {competition}")
+    print(f"固定审计日 11-20，证据截止推到 11-23 | {len(fixed['changes'])} | 发生日未知的证据未回填")
+    print(f"审计日从 11-23 推到 11-30，清单相同 | {len(elapsed['changes'])} | 截止日经过改变理由")
 
 
 def verify_historical_preflight():
