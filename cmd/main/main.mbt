@@ -805,7 +805,7 @@ fn cmd_preflight(args : Array[String]) -> Unit {
     }
     day.to_uint64() * 86400000UL
   } else {
-    @env.now() + 28800000UL
+    @env.now()
   }
   let replay = if args.length() >= 2 {
     let date = args[1]
@@ -827,7 +827,7 @@ fn cmd_preflight(args : Array[String]) -> Unit {
     Some(ledger) => (ledger.competitions, ledger.works)
     None => (@lib.all_competitions(), @lib.all_works())
   }
-  let report = @lib.preflight(comps, works, now)
+  let report = @lib.preflight(comps, works, now, date_only=args.length() >= 2)
   println("== preflight 全链路预检 ==")
   println("今天：\{report.today}")
   if retrospective {
@@ -966,7 +966,7 @@ fn cmd_trace(args : Array[String]) -> Unit {
 ///|
 fn print_pack_review(w : @lib.Work, comp : @lib.Competition) -> Unit {
   let conflicts = @lib.detect_conflicts(w, [comp])
-  let row = @lib.row_verdict(comp, @lib.today_days(@env.now() + 28800000UL))
+  let row = @lib.row_verdict_at(comp, @env.now())
   let verdict = @lib.certify_pack(w, comp, conflicts, row)
   println("== 投稿包认证 ==")
   print_pack(@lib.generate_pack(w, comp, conflicts))
@@ -1142,5 +1142,5 @@ fn preflight_on(
 ) -> @lib.PreflightReport raise @lib.LedgerReplayError {
   let replay = @lib.recorded_ledger_as_of(day, known_on)
   let now = @lib.date_to_days(day).to_uint64() * 86400000UL
-  @lib.preflight(replay.competitions, replay.works, now)
+  @lib.preflight(replay.competitions, replay.works, now, date_only=true)
 }

@@ -475,3 +475,69 @@ test "preflight comparison refuses duplicated work and contest decisions" {
     )
   }
 }
+
+///|
+test "live preflight closes the real Qoder row at its Beijing deadline" {
+  let target = @sai-bu-moonbit.competition_by_name("Qoder").unwrap()
+  assert_true(target.deadline.contains("18:00"))
+  let work = {
+    ..@sai-bu-moonbit.all_works()[0],
+    submitted_to: [],
+    materials_ready: target.materials.copy(),
+  }
+  let midnight_utc = @sai-bu-moonbit.date_to_days("2026-11-30").to_uint64() *
+    86400000UL
+  let cutoff = midnight_utc + 36000000UL
+  let before = @sai-bu-moonbit.preflight([target], [work], cutoff - 60000UL)
+  assert_true(before.packs[0].certifiable)
+  for now in [cutoff, cutoff + 3600000UL] {
+    let report = @sai-bu-moonbit.preflight([target], [work], now)
+    assert_false(report.packs[0].certifiable)
+    assert_eq(report.rows[0].reason, "已过截止：2026-11-30 18:00")
+    assert_false(@sai-bu-moonbit.row_verdict_at(target, now).verified)
+  }
+  let history = @sai-bu-moonbit.preflight(
+    [target],
+    [work],
+    cutoff,
+    date_only=true,
+  )
+  assert_true(history.packs[0].certifiable)
+
+  let midnight = midnight_utc - 28800000UL
+  let starts_day = { ..target, deadline: "2026-11-30 零点", }
+  assert_true(
+    @sai-bu-moonbit.row_verdict_at(starts_day, midnight - 1UL).verified,
+  )
+  assert_false(@sai-bu-moonbit.row_verdict_at(starts_day, midnight).verified)
+  let ends_day = { ..target, deadline: "2026-11-30 24:00（报名）", }
+  let next_midnight = midnight + 86400000UL
+  assert_true(
+    @sai-bu-moonbit.row_verdict_at(ends_day, next_midnight - 1UL).verified,
+  )
+  assert_false(@sai-bu-moonbit.row_verdict_at(ends_day, next_midnight).verified)
+}
+
+///|
+test "duplicate aliases block every conflicting copy while preserving independent targets" {
+  let target = @sai-bu-moonbit.competition_by_name("Qoder").unwrap()
+  let conflicting = { ..target, name: "Qoder", required_work_kind: "tool", }
+  let unrelated = { ..target, name: "独立赛事", }
+  let work = {
+    ..@sai-bu-moonbit.all_works()[0],
+    submitted_to: [],
+    materials_ready: target.materials.copy(),
+  }
+  let day = @sai-bu-moonbit.date_to_days("2026-11-29").to_uint64() * 86400000UL
+  for
+    targets in [
+      [target, conflicting, unrelated],
+      [conflicting, target, unrelated],
+    ] {
+    let report = @sai-bu-moonbit.preflight(targets, [work], day)
+    assert_eq(report.validate_issues.length(), 1)
+    assert_true(report.validate_issues[0].contains("名字重复"))
+    assert_eq(report.packs.map(pack => pack.certifiable), [false, false, true])
+    assert_eq(report.certifiable_count, 1)
+  }
+}

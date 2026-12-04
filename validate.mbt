@@ -25,6 +25,16 @@ fn blank_ledger_value(value : String) -> Bool {
 }
 
 ///|
+fn competition_name_counts(comps : Array[Competition]) -> Map[String, Int32] {
+  let counts : Map[String, Int32] = Map([])
+  for comp in comps {
+    let name = canonical_entry(comp.name)
+    counts[name] = counts.get(name).unwrap_or(0) + 1
+  }
+  counts
+}
+
+///|
 pub fn validate_data(
   comps : Array[Competition],
   works : Array[Work],

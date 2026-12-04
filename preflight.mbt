@@ -210,6 +210,49 @@ pub fn row_verdict(c : Competition, today : Int32) -> RowVerdict {
 }
 
 ///|
+const BEIJING_OFFSET_MS : UInt64 = 28800000UL
+
+///|
+// The primary stage starts with the structured date in the ledger.
+fn primary_deadline_minute(c : Competition) -> Int32? {
+  guard c.deadline.strip_prefix(c.deadline_date) is Some(suffix) else {
+    return None
+  }
+  let time = suffix.trim_start()
+  if time.has_prefix("零点") {
+    return Some(0)
+  }
+  let chars = time.iter().take(5).to_array()
+  guard chars is [a, b, ':', d, e] &&
+    [a, b, d, e].iter().all(ch => ch.is_ascii_digit()) else {
+    return None
+  }
+  let hour = 10 * digit_value(a) + digit_value(b)
+  let minute = 10 * digit_value(d) + digit_value(e)
+  if (hour < 24 && minute < 60) || (hour == 24 && minute == 0) {
+    Some(60 * hour + minute)
+  } else {
+    None
+  }
+}
+
+///|
+/// Audit a row at a UTC timestamp using the recorded Asia/Shanghai deadline.
+pub fn row_verdict_at(c : Competition, now_ms : UInt64) -> RowVerdict {
+  let beijing_ms = now_ms + BEIJING_OFFSET_MS
+  let today = today_days(beijing_ms)
+  let row = row_verdict(c, today)
+  if row.verified &&
+    c.deadline_date == today_string(beijing_ms) &&
+    primary_deadline_minute(c) is Some(cutoff) &&
+    (beijing_ms % 86400000UL / 60000UL).to_int() >= cutoff {
+    { ..row, verified: false, reason: "已过截止：" + c.deadline, }
+  } else {
+    row
+  }
+}
+
+///|
 /// 单个投稿包认证：无 P0、首次发布资格已核实、材料无缺口、台账已核实且未过期，条件全满足
 /// 才算可提交；否则逐项写清拒绝原因。
 pub fn certify_pack(
@@ -280,18 +323,31 @@ pub fn manifest_canonical(
 
 ///|
 /// 全链路预检：validate → 逐行核验 → 冲突检测 → 投稿包认证 → 撞期提醒。
-/// 只读数据，不写任何东西；不联网；不重试。
+/// 用 UTC 时间戳核对北京时间截止时刻。历史复盘可传 date_only=true 按日核验。
 pub fn preflight(
   comps : Array[Competition],
   works : Array[Work],
   now_ms : UInt64,
+  date_only~ : Bool = false,
 ) -> PreflightReport {
-  let today = today_days(now_ms)
+  let beijing_ms = now_ms + BEIJING_OFFSET_MS
+  let today = today_days(beijing_ms)
   let issues = validate_data(comps, works)
-  let rows : Array[RowVerdict] = []
-  for i in 0..<comps.length() {
-    rows.push(row_verdict(comps[i], today))
-  }
+  let names = competition_name_counts(comps)
+  let rows = comps.map(comp => {
+    if names.get(canonical_entry(comp.name)).unwrap_or(0) > 1 {
+      {
+        competition: comp.name,
+        verified: false,
+        reason: "同一赛事有多条台账规则，须先核对：" +
+        comp.name,
+      }
+    } else if date_only {
+      row_verdict(comp, today)
+    } else {
+      row_verdict_at(comp, now_ms)
+    }
+  })
   let packs : Array[PackVerdict] = []
   let mut certifiable = 0
   let mut blocked = 0
@@ -309,7 +365,7 @@ pub fn preflight(
     }
   }
   {
-    today: today_string(now_ms),
+    today: today_string(beijing_ms),
     validate_issues: issues,
     rows,
     packs,
