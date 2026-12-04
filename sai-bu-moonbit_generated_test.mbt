@@ -921,7 +921,8 @@ test "cell: 小店日结 × 造化首届体素游戏创作大赛" {
           let list = @sai-bu-moonbit.conflicts_for_competition(
             conflicts, "造化首届体素游戏创作大赛",
           )
-          assert_eq(list.length(), 0)
+          assert_eq(list.length(), 1)
+          assert_eq(list[0].level, "P1")
           let pack = @sai-bu-moonbit.generate_pack(w, c, conflicts)
           assert_eq(pack.blocked, false)
         }
@@ -1432,7 +1433,8 @@ test "cell: 诉求整理台 × 造化首届体素游戏创作大赛" {
           let list = @sai-bu-moonbit.conflicts_for_competition(
             conflicts, "造化首届体素游戏创作大赛",
           )
-          assert_eq(list.length(), 0)
+          assert_eq(list.length(), 1)
+          assert_eq(list[0].level, "P1")
           let pack = @sai-bu-moonbit.generate_pack(w, c, conflicts)
           assert_eq(pack.blocked, false)
         }

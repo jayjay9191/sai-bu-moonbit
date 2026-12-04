@@ -87,6 +87,8 @@ pub fn recorded_ledger_as_of(String, String) -> LedgerReplay raise LedgerReplayE
 
 pub fn recorded_ledger_at(String) -> LedgerReplay raise LedgerReplayError
 
+pub fn recorded_pending_items_at(String) -> Array[PendingItem] raise LedgerReplayError
+
 pub fn render_blocking_chain(Array[String]) -> String
 
 pub fn render_trace(DecisionTrace) -> String
@@ -114,6 +116,8 @@ pub fn today_days(UInt64) -> Int32
 pub fn today_string(UInt64) -> String
 
 pub fn trace_all_rules(Work, Competition) -> Array[DecisionTrace]
+
+pub fn trace_all_rules_at(Work, Competition, Int32) -> Array[DecisionTrace]
 
 pub fn trace_first_publish(Work, Competition) -> DecisionTrace
 

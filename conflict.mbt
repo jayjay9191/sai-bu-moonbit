@@ -157,30 +157,46 @@ fn no_prior_entry_decision(work : Work, comp : Competition) -> (String, String) 
 }
 
 ///|
+// The ledger accepts an exact day, a dated upper bound, and an approximate
+// calendar month. An unknown or malformed string is no evidence of publication.
+fn has_recorded_publication(value : String) -> Bool {
+  let text = value.trim(chars="\t\n\r \u{00a0}\u{3000}").to_owned()
+  let qualifiers = ["", "约", "（约）", "(约)"]
+  let date = text.clamped_view(end=10).to_owned()
+  let date_note = text.clamped_view(start=10).trim().to_owned()
+  if is_valid_date(date) &&
+    (qualifiers.contains(date_note) || date_note == "之前") {
+    return true
+  }
+  let month = text.clamped_view(end=7).to_owned()
+  let month_note = text.clamped_view(start=7).trim().to_owned()
+  is_valid_date(month + "-01") && qualifiers.contains(month_note)
+}
+
+///|
 fn new_work_issue(work : Work, comp : Competition) -> String {
   if !comp.requires_new_work {
     return ""
   }
-  if !blank_ledger_value(work.first_public_date) {
+  if has_recorded_publication(work.first_public_date) {
     return "须新做：作品已有公开版本（" +
       work.first_public_date +
       "），不能直接交"
   }
   let citation = rule_citation_for("须新做", comp.name)
   let prior = other_competition_entries(work, comp.name)
-  if prior.is_empty() || !citation.rule_text.contains("不得一稿多投") {
-    ""
-  } else {
-    "须新做：已有其他投稿记录（" +
-    join_strings(prior, "、") +
-    "），须核实新作资格"
+  if !prior.is_empty() && citation.rule_text.contains("不得一稿多投") {
+    return "须新做：已有其他投稿记录（" +
+      join_strings(prior, "、") +
+      "），须核实新作资格"
   }
+  "须新做：开发时段待核实，需有赛事规定时段与作品实际开发时间的证据"
 }
 
 ///|
 /// 逐个目标检查一件作品的规则冲突。
 /// 规则 1：窗口外首次公开或另投比赛为 P0，缺日期或窗口为 P1。
-/// 规则 2（P1）：已有公开版本，或违反已收录的禁止重复投稿条款，须核实新作资格。
+/// 规则 2（P1）：检查已公开版本、禁止重复投稿条款与开发时段证明。
 /// 规则 3：其他国家级公开赛事有证据则 P0，缺范围证据则 P1。
 /// 规则 4（P1）：平台上架目标要求完成上架资质清单（materials 即清单，
 ///   如 TapTap 四项资质、itch.io 的 ZIP 包与 AI 披露），但作品有未就
@@ -242,7 +258,7 @@ pub fn detect_conflicts(
 }
 
 ///|
-/// 同一天有 2 个及以上截止的日期（按 deadline_date 分组）。
+/// 同一天有 2 个及以上目标的主阶段或后续明确截止。
 /// 平台上架目标无截止（deadline_date 为空），不参与撞期。
 fn collision_groups(
   competitions : Array[Competition],
@@ -251,18 +267,23 @@ fn collision_groups(
   let by_date : Map[String, Array[String]] = Map([])
   let seen : Map[(String, String), Bool] = Map([])
   for row in competitions {
-    let date = row.deadline_date
-    let identity = (date, canonical_entry(row.name))
-    if !is_valid_date(date) || seen.contains(identity) {
+    if deadline_conflict(row) != "" || closed_target(row) {
       continue
     }
-    seen[identity] = true
-    if by_date.get(date) is Some(names) {
-      names.push(row.name)
-    } else {
-      let names = [row.name]
-      by_date[date] = names
-      groups.push((date, names))
+    let name = canonical_entry(row.name)
+    for (date, stage) in recorded_deadline_stages(row) {
+      let identity = (date, name)
+      if tentative_deadline(stage) || seen.contains(identity) {
+        continue
+      }
+      seen[identity] = true
+      if by_date.get(date) is Some(names) {
+        names.push(row.name)
+      } else {
+        let names = [row.name]
+        by_date[date] = names
+        groups.push((date, names))
+      }
     }
   }
   groups.filter(pair => pair.1.length() > 1)

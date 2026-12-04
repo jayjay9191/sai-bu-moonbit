@@ -426,7 +426,6 @@ test "prior entry requires scope evidence before certifying a complete pack" {
       "测试原创条款赛", "2099-12-01", "2099-12-01", "2026-11-15", "¥0", "",
     ),
     requires_no_prior_entry: true,
-    materials: [],
   }
   for
     (entry, expected) in [
@@ -435,7 +434,7 @@ test "prior entry requires scope evidence before certifying a complete pack" {
       ("itch.io 游戏上架", "通过"),
       (comp.name, "通过"),
     ] {
-    let work = fixture_work("测试作品", "", [entry], [])
+    let work = fixture_work("测试作品", "", [entry], comp.materials)
     let conflicts = @sai-bu-moonbit.detect_conflicts(work, [comp])
     let trace = @sai-bu-moonbit.trace_no_prior_entry(work, comp)
     assert_eq(trace.level, expected)

@@ -207,14 +207,14 @@ test "xiaodianjie triggers moda P0 via submitted_to" {
   // 小店日结从未公开（first_public_date 为空），但已投过涌现奖；
   // 规则 1 的第二条分支（已投过其他比赛）仍应触发魔搭 P0。
   // 另有软件创新大赛规则 3（原创条款）触发 P1 待核实，
-  // 知乎禁止一稿多投另报 P1；再加两平台的资质缺口，共 5 个冲突。
+  // 知乎、造化均需核实新作资格，两平台各有资质缺口，共 6 个冲突。
   match @sai-bu-moonbit.work_by_name("小店日结") {
     Some(w) => {
       let conflicts = @sai-bu-moonbit.detect_conflicts(
         w,
         @sai-bu-moonbit.all_competitions(),
       )
-      assert_eq(conflicts.length(), 5)
+      assert_eq(conflicts.length(), 6)
       assert_eq(conflicts[0].level, "P0")
       assert_eq(
         conflicts[0].competition,
@@ -287,7 +287,7 @@ test "pack xiaodianjie to moda is blocked" {
 ///|
 test "benchmark sweep counts" {
   // 全量扫描的计数与 benchmark 子命令打印的数字一致：
-  // 4 作品 × 21 目标，冲突 22 个（P0 4 个，P1 18 个），投稿包 84 个，
+  // 4 作品 × 21 目标，冲突 24 个（P0 4 个，P1 20 个），投稿包 84 个，
   // 其中 P0 挡住 4 个，撞期 3 个日期。
   let comps = @sai-bu-moonbit.all_competitions()
   let works = @sai-bu-moonbit.all_works()
@@ -315,9 +315,9 @@ test "benchmark sweep counts" {
       }
     }
   }
-  assert_eq(total_conflicts, 22)
+  assert_eq(total_conflicts, 24)
   assert_eq(p0, 4)
-  assert_eq(p1, 18)
+  assert_eq(p1, 20)
   assert_eq(total_packs, 84)
   assert_eq(blocked_packs, 4)
   assert_eq(@sai-bu-moonbit.collision_dates(comps).length(), 3)
@@ -360,7 +360,7 @@ fn test_competition(
 ) -> @sai-bu-moonbit.Competition {
   {
     name,
-    deadline: "2026-12-01",
+    deadline: deadline_date,
     deadline_date,
     verified_at,
     prize: "¥0",
@@ -501,15 +501,13 @@ test "validate flags unnamed and duplicate works" {
 test "p0 message has no empty parens for xiaodianjie" {
   // 回归测试：2648796 修过的 bug——小店日结从未公开，
   // P0 文案曾显示“已公开（）”。保证不再复发。
-  // 现在共 4 个冲突：魔搭 P0、软件创新大赛 P1，
-  // 再加两平台上架目标的上架资质缺口 P1。
   match @sai-bu-moonbit.work_by_name("小店日结") {
     Some(w) => {
       let conflicts = @sai-bu-moonbit.detect_conflicts(
         w,
         @sai-bu-moonbit.all_competitions(),
       )
-      assert_eq(conflicts.length(), 5)
+      assert_eq(conflicts.length(), 6)
       assert_true(!conflicts[0].message.contains("（）"))
       assert_true(conflicts[0].message.contains("已投 涌现奖"))
       assert_eq(
@@ -747,7 +745,7 @@ test "unpublished work reports first publish pending alongside platform gaps" {
     clean,
     @sai-bu-moonbit.all_competitions(),
   )
-  assert_eq(conflicts.length(), 3)
+  assert_eq(conflicts.length(), 5)
   assert_true(conflicts.iter().all(c => c.level == "P1"))
   assert_eq(
     conflicts.filter(c => c.message.contains("上架资质缺口")).length(),
@@ -756,6 +754,10 @@ test "unpublished work reports first publish pending alongside platform gaps" {
   assert_eq(
     conflicts.filter(c => c.message.contains("首次发布待核实")).length(),
     1,
+  )
+  assert_eq(
+    conflicts.filter(c => c.message.contains("开发时段待核实")).length(),
+    2,
   )
 }
 

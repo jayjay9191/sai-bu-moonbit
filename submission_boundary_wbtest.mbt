@@ -166,6 +166,7 @@ test "submission certification permits an undated platform with current verifica
   let target = {
     ..rfc_row("常驻发布"),
     target_kind: "平台上架",
+    deadline: "常年开放，无截止",
     deadline_date: "",
   }
   assert_true(

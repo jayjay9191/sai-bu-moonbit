@@ -153,7 +153,7 @@ pub fn audit_decision(
   let evidence = visible_work_evidence(work, today)
   let missing_prior = trace.violated &&
     trace.rule.rule == "须新做" &&
-    work.first_public_date.trim().is_empty() &&
+    !has_recorded_publication(work.first_public_date) &&
     trace.rule.rule_text.contains("不得一稿多投") &&
     other_competition_entries(work, trace.competition).any(name => {
       !contains_fact(evidence.submitted, name)
@@ -255,7 +255,7 @@ pub fn audit_evidence(
       issues.push(issue)
     }
     for comp in comps {
-      for trace in trace_all_rules(work, comp) {
+      for trace in trace_all_rules_at(work, comp, today) {
         decisions.push(audit_decision(trace, work, today))
         let subject = comp.name + " / " + trace.rule.rule
         if trace.rule.rule != "" && !contains_string(seen, subject) {

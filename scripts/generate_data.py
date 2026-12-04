@@ -124,12 +124,24 @@ def emit_work(w: dict) -> str:
     return "\n".join(lines)
 
 
+def emit_followup(item: dict, indent: str) -> list[str]:
+    fields = ("id", "competition", "issue", "owner", "noted_at", "status", "resolved_at")
+    return [
+        indent + "{",
+        *(f"{indent}  {field}: {mbt_str(item[field])}," for field in fields),
+        indent + "},",
+    ]
+
+
 def emit_ledger_history() -> list[str]:
     timeline = json.loads((ROOT / "data" / "history" / "index.json").read_text(encoding="utf-8"))
     lines = ["///|", "fn ledger_checkpoints() -> Array[LedgerCheckpoint] {", "  ["]
+    followups = []
     for row in timeline["checkpoints"]:
         lines.append(f"    {{ known_on: {mbt_str(row['known_on'])}, source: {mbt_str(row['source'])},")
         raw = json.loads((ROOT / "data" / row["file"]).read_text(encoding="utf-8"))
+        if "followups" in raw:
+            followups.append((row["known_on"], raw["followups"]))
         # The archived November 15 schema stored only competitions and no window.
         legacy = dict(target_kind="比赛", required_work_kind="", publish_start="", publish_end="")
         lines.extend(["      competitions: [",
@@ -144,6 +156,13 @@ def emit_ledger_history() -> list[str]:
         lines.append(f"    {{ known_on: {mbt_str(row['known_on'])}, effective_on: {day},")
         lines.append(f"      source: {mbt_str(row['source'])}, "
                      f"change: {kind}({mbt_str(row['work'])}, {mbt_str(row['competition'])}), }},")
+    lines.extend(["  ]", "}", ""])
+    lines.extend(["///|", "fn pending_item_checkpoints() -> Array[(String, Array[PendingItem])] {", "  ["])
+    for day, items in sorted(followups, key=lambda snapshot: snapshot[0]):
+        lines.append(f"    ({mbt_str(day)}, [")
+        for item in items:
+            lines.extend(emit_followup(item, "      "))
+        lines.append("    ]),")
     lines.extend(["  ]", "}", ""])
     return lines
 
@@ -170,10 +189,7 @@ def main() -> int:
     parts.append("")
     parts.extend(["///|", "pub fn all_pending_items() -> Array[PendingItem] {", "  ["])
     for item in data.get("followups", []):
-        parts.append("    {")
-        for field in ("id", "competition", "issue", "owner", "noted_at", "status", "resolved_at"):
-            parts.append(f"      {field}: {mbt_str(item[field])},")
-        parts.append("    },")
+        parts.extend(emit_followup(item, "    "))
     parts.extend(["  ]", "}", ""])
     OUT_PATH.write_text("\n".join(parts), encoding="utf-8")
     header = "///|\n/// Generated from data/history by scripts/generate_data.py.\n\n"

@@ -190,8 +190,7 @@ test "trace all rules dawn to zhihu has one P1" {
 }
 
 ///|
-test "trace new work passes for clean work to zhihu" {
-  // 既没公开、也没投过任何比赛的作品：须新做规则通过。
+test "trace new work requires development evidence for a clean Zhihu work" {
   let base = @sai-bu-moonbit.all_works()[0]
   let clean : @sai-bu-moonbit.Work = {
     name: "干净的新作品",
@@ -205,8 +204,9 @@ test "trace new work passes for clean work to zhihu" {
   match @sai-bu-moonbit.competition_by_name("知乎黑客松 S3") {
     Some(comp) => {
       let t = @sai-bu-moonbit.trace_new_work(clean, comp)
-      assert_true(!t.violated)
-      assert_eq(t.level, "通过")
+      assert_true(t.violated)
+      assert_eq(t.level, "P1")
+      assert_true(t.conclusion.contains("开发时段待核实"))
     }
     None => assert_true(false)
   }

@@ -232,7 +232,7 @@ test "new-work rule records an approximate publication date as a public version"
 test "new-work rule treats blank full-width publication metadata as unknown" {
   let rule = { ..rfc_row("新作赛事"), requires_new_work: true, }
   let work = { ..order_work(), first_public_date: "　", }
-  assert_eq(new_work_issue(work, rule), "")
+  assert_true(new_work_issue(work, rule).contains("开发时段待核实"))
 }
 
 ///|
@@ -243,7 +243,9 @@ test "new-work does not infer a ban on simultaneous entries without a cited clau
     first_public_date: "",
     submitted_to: ["其他比赛"],
   }
-  assert_eq(new_work_issue(work, rule), "")
+  let reason = new_work_issue(work, rule)
+  assert_true(reason.contains("开发时段待核实"))
+  assert_false(reason.contains("其他投稿记录"))
 }
 
 ///|

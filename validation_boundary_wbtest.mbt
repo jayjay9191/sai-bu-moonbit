@@ -145,6 +145,7 @@ test "validation permits an undated platform and excludes it from date collision
   let row = {
     ..rfc_row("常年开放"),
     target_kind: "平台上架",
+    deadline: "常年开放，无截止",
     deadline_date: "",
   }
   assert_eq(only_rule_issues(row), [])
@@ -369,6 +370,7 @@ test "row verification accepts an open platform with recent evidence" {
   let row = {
     ..rfc_row("长期平台"),
     target_kind: "平台上架",
+    deadline: "常年开放，无截止",
     deadline_date: "",
   }
   assert_true(row_verdict(row, date_to_days("2026-11-20")).verified)

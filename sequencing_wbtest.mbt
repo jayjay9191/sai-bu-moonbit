@@ -6,6 +6,7 @@ fn order_fixture(name : String, first~ : Bool = false) -> Competition {
   {
     ..base,
     name,
+    deadline: "",
     deadline_date: "2026-12-01",
     verified_at: "2026-11-20",
     materials: ["fixture"],
@@ -252,7 +253,12 @@ test "platform publication changes public status without inventing a competition
     [platform, new_only],
     date_to_days("2026-11-20"),
   )
-  assert_eq(plan.steps[0].name, "合成新作赛")
+  assert_eq(plan.steps.map(step => step.name), ["合成平台"])
+  assert_true(
+    plan.unavailable[0].reasons.any(reason => {
+      reason.contains("已有公开版本")
+    }),
+  )
   assert_eq(unpublished.first_public_date, "")
   assert_true(
     (Ok(

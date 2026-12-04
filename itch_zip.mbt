@@ -9,7 +9,18 @@ pub fn itch_zip_issues(
   has_index : Bool,
 ) -> Array[String] {
   let issues = []
-  if count <= 0L || largest < 0L || total < largest || longest < 1L {
+  if count <= 0L ||
+    largest < 0L ||
+    total < largest ||
+    longest < 1L ||
+    (has_index && longest < 10L) {
+    issues.push("ZIP 清单无效")
+    return issues
+  }
+  // The largest file is at least ceil(total/count). Avoid overflowing
+  // when callers report large values in the aggregate metrics.
+  let average = total / count
+  if largest < average || (largest == average && total % count != 0L) {
     issues.push("ZIP 清单无效")
     return issues
   }

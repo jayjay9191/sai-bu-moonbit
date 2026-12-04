@@ -175,7 +175,7 @@ def verify_real_material_choices():
         eligible = [name for name, row in selected.items()
                     if when <= date.fromisoformat(row["deadline_date"])
                     and 0 <= (when - date.fromisoformat(row["verified_at"])).days <= 30
-                    and not (work["submitted_to"] and row["requires_new_work"])]
+                    and not row["requires_new_work"]]
         for prefix in ((), (rokid,), (zhihu,)):
             flags = ("--prefix", *prefix) if prefix else ()
             actual = json.loads(run("order-material-options", work["name"], day, "3", *names, *flags))
@@ -257,8 +257,13 @@ def verify_historical_planning():
 def verify_historical_evidence():
     folder = ROOT / "data/history"
     checkpoints = json.loads((folder / "index.json").read_bytes())["checkpoints"]
-    followups = {item["id"]: item for item in
-                 json.loads((ROOT / "data/competitions.json").read_bytes())["followups"]}
+    archives = [
+        (checkpoint["known_on"],
+         json.loads((ROOT / "data" / checkpoint["file"]).read_bytes()))
+        for checkpoint in checkpoints
+    ]
+    followup_history = [(known, archive["followups"])
+                        for known, archive in archives if "followups" in archive]
     for day in ("2026-11-15", "2026-11-16", "2026-11-18", "2026-11-20", "2026-11-23"):
         checkpoint = max((item for item in checkpoints if item["known_on"] <= day),
                          key=lambda item: item["known_on"])
@@ -268,6 +273,11 @@ def verify_historical_evidence():
         if not any(row["name"] == "验价尺" for row in archive["works"]):
             assert "验价尺 |" not in report and "验价尺 →" not in report
         assert ("缺事实证据 | 第零次黎明 | 已投：AI PLAY" in report) == (day < "2026-11-16")
+        _, archived_followups = max(
+            (row for row in followup_history if row[0] <= checkpoint["known_on"]),
+            default=followup_history[0], key=lambda row: row[0],
+        )
+        followups = {item["id"]: item for item in archived_followups}
         item_lines = {cells[0]: cells for line in report.splitlines()
                       if (cells := line.split(" | "))[0] in followups}
         expected = {name: item for name, item in followups.items() if item["noted_at"] <= day}
@@ -278,6 +288,7 @@ def verify_historical_evidence():
             days = (date.fromisoformat(end if closed else day) -
                     date.fromisoformat(item["noted_at"])).days
             assert item_lines[name][3] == (item["status"] if closed else "待确认"), (day, name)
+            assert item_lines[name][2] == item["issue"] and item_lines[name][4] == item["owner"]
             assert item_lines[name][5] == f"{days}天", (day, name)
             resolution = item_lines[name][6].removeprefix("确认/结束日 ").strip()
             assert resolution == (end if closed else ""), (day, name)

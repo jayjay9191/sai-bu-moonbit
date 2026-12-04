@@ -227,6 +227,15 @@ fn evidence_for_submitted(ev : WorkEvidence, name : String) -> String {
 ///|
 /// 规则 1（首次发布）追踪：打印窗口、公开和投稿事实，再调用共享判定。
 pub fn trace_first_publish(work : Work, comp : Competition) -> DecisionTrace {
+  first_publish_trace(work, comp, evidence_for_work(work))
+}
+
+///|
+fn first_publish_trace(
+  work : Work,
+  comp : Competition,
+  ev : WorkEvidence,
+) -> DecisionTrace {
   let citation = rule_citation_for("首次发布", comp.name)
   if !comp.requires_first_publish {
     {
@@ -242,7 +251,6 @@ pub fn trace_first_publish(work : Work, comp : Competition) -> DecisionTrace {
       level: "通过",
     }
   } else {
-    let ev = evidence_for_work(work)
     let steps : Array[String] = []
     steps.push(
       "适用条件：比赛要求“活动期间首次公开发布”（标志位 requires_first_publish = true）。",
@@ -309,6 +317,15 @@ pub fn trace_first_publish(work : Work, comp : Competition) -> DecisionTrace {
 ///|
 /// 规则 2（须新做）追踪：复用认证对公开与其他投稿记录的判断。
 pub fn trace_new_work(work : Work, comp : Competition) -> DecisionTrace {
+  new_work_trace(work, comp, evidence_for_work(work))
+}
+
+///|
+fn new_work_trace(
+  work : Work,
+  comp : Competition,
+  ev : WorkEvidence,
+) -> DecisionTrace {
   let citation = rule_citation_for("须新做", comp.name)
   if !comp.requires_new_work {
     {
@@ -324,7 +341,6 @@ pub fn trace_new_work(work : Work, comp : Competition) -> DecisionTrace {
       level: "通过",
     }
   } else {
-    let ev = evidence_for_work(work)
     let steps : Array[String] = []
     steps.push(
       "适用条件：比赛要求必须新做（标志位 requires_new_work = true）。",
@@ -340,49 +356,35 @@ pub fn trace_new_work(work : Work, comp : Competition) -> DecisionTrace {
       "）。",
     )
     let issue = new_work_issue(work, comp)
-    if issue.is_empty() {
-      steps.push(
-        "事实：台账缺少首次公开日期及其他比赛投稿记录。",
-      )
-      steps.push("推导：已登记信息中未发现新作资格冲突。")
-      steps.push("结论：通过——可以新做投稿。")
-      {
-        work: work.name,
-        competition: comp.name,
-        rule: citation,
-        violated: false,
-        steps,
-        conclusion: "通过：可以新做投稿",
-        level: "通过",
-      }
-    } else {
+    if has_recorded_publication(work.first_public_date) {
       let e = match ev.first_public {
         Some(f) => "证据：" + f.evidence + "（" + f.source + "）"
         None => "证据：台账记录，未收录单独来源"
       }
-      if work.first_public_date.trim().is_empty() {
-        steps.push(
-          "事实：首次公开日期空缺，台账另有比赛投稿记录。",
-        )
-      } else {
-        steps.push(
-          "事实：作品已有公开版本（首次公开于 " +
-          work.first_public_date +
-          "）。" +
-          e,
-        )
-      }
-      steps.push("推导：" + issue)
-      steps.push("结论：P1——须新做，不能直接交。")
-      {
-        work: work.name,
-        competition: comp.name,
-        rule: citation,
-        violated: true,
-        steps,
-        conclusion: "P1：须新做，不能直接交",
-        level: "P1",
-      }
+      steps.push(
+        "事实：作品已有公开版本（首次公开于 " +
+        work.first_public_date +
+        "）。" +
+        e,
+      )
+    } else {
+      steps.push("事实：台账未登记可核实的首次公开日期。")
+    }
+    let conclusion = if issue.contains("开发时段待核实") {
+      "P1：开发时段待核实"
+    } else {
+      "P1：须新做，不能直接交"
+    }
+    steps.push("推导：" + issue)
+    steps.push("结论：" + conclusion)
+    {
+      work: work.name,
+      competition: comp.name,
+      rule: citation,
+      violated: true,
+      steps,
+      conclusion,
+      level: "P1",
     }
   }
 }
@@ -391,6 +393,15 @@ pub fn trace_new_work(work : Work, comp : Competition) -> DecisionTrace {
 /// 规则 3（原创条款）追踪：只读 submitted_to，不读首次公开日期。
 /// 已投稿时，须核对既往赛事的级别和公开范围。
 pub fn trace_no_prior_entry(work : Work, comp : Competition) -> DecisionTrace {
+  no_prior_entry_trace(work, comp, evidence_for_work(work))
+}
+
+///|
+fn no_prior_entry_trace(
+  work : Work,
+  comp : Competition,
+  ev : WorkEvidence,
+) -> DecisionTrace {
   let citation = rule_citation_for("未参加过其他比赛", comp.name)
   if !comp.requires_no_prior_entry {
     {
@@ -406,7 +417,6 @@ pub fn trace_no_prior_entry(work : Work, comp : Competition) -> DecisionTrace {
       level: "通过",
     }
   } else {
-    let ev = evidence_for_work(work)
     let steps : Array[String] = []
     steps.push(
       "适用条件：比赛要求“参赛作品必须是原创且未参加过其他国家级公开比赛”（标志位 requires_no_prior_entry = true）。",
@@ -592,15 +602,34 @@ pub fn trace_qualifications(work : Work, comp : Competition) -> DecisionTrace {
 /// 判定本身复用 detect_conflicts 的同一条件（标志位 + 台账字段 +
 /// 上架资质清单比对），这里只补上规则原文引用与事实证据，不另写一套判定。
 pub fn trace_all_rules(work : Work, comp : Competition) -> Array[DecisionTrace] {
+  traces_with_evidence(work, comp, evidence_for_work(work))
+}
+
+///|
+/// Trace the ledger facts with only proofs available on the audit day.
+pub fn trace_all_rules_at(
+  work : Work,
+  comp : Competition,
+  today : Int32,
+) -> Array[DecisionTrace] {
+  traces_with_evidence(work, comp, visible_work_evidence(work, today))
+}
+
+///|
+fn traces_with_evidence(
+  work : Work,
+  comp : Competition,
+  ev : WorkEvidence,
+) -> Array[DecisionTrace] {
   let result : Array[DecisionTrace] = []
   if comp.requires_first_publish {
-    result.push(trace_first_publish(work, comp))
+    result.push(first_publish_trace(work, comp, ev))
   }
   if comp.requires_new_work {
-    result.push(trace_new_work(work, comp))
+    result.push(new_work_trace(work, comp, ev))
   }
   if comp.requires_no_prior_entry {
-    result.push(trace_no_prior_entry(work, comp))
+    result.push(no_prior_entry_trace(work, comp, ev))
   }
   if comp.target_kind == "平台上架" {
     result.push(trace_qualifications(work, comp))

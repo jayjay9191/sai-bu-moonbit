@@ -20,8 +20,36 @@ fn valid_target_deadline(comp : Competition) -> Bool {
 }
 
 ///|
+fn deadline_conflict(comp : Competition) -> String {
+  let primary = primary_deadline_text(comp)
+  if leading_deadline_date(primary) is Some(stated) &&
+    stated != comp.deadline_date {
+    "比赛《" +
+    comp.name +
+    "》截止日期不一致：deadline_date 为 " +
+    comp.deadline_date +
+    "，原文为 " +
+    stated
+  } else {
+    ""
+  }
+}
+
+///|
 fn blank_ledger_value(value : String) -> Bool {
   value.iter().all(ch => ch.is_whitespace())
+}
+
+///|
+fn material_list_issue(c : Competition) -> String {
+  let prefix = "比赛《" + c.name + "》材料清单"
+  if c.materials.is_empty() {
+    return prefix + "为空"
+  }
+  if c.materials.any(blank_ledger_value) {
+    return prefix + "有空白项"
+  }
+  ""
 }
 
 ///|
@@ -67,6 +95,11 @@ pub fn validate_data(
         c.deadline_date +
         "（应为 YYYY-MM-DD）",
       )
+    } else {
+      let conflict = deadline_conflict(c)
+      if conflict != "" {
+        issues.push(conflict)
+      }
     }
     if (c.publish_start != "" || c.publish_end != "") &&
       (
@@ -98,10 +131,9 @@ pub fn validate_data(
       c.required_work_kind != "tool" {
       issues.push("目标《" + c.name + "》作品类型限制无效")
     }
-    if c.materials.is_empty() {
-      issues.push("比赛《" + c.name + "》材料清单为空")
-    } else if c.materials.any(blank_ledger_value) {
-      issues.push("比赛《" + c.name + "》材料清单有空白项")
+    let material_issue = material_list_issue(c)
+    if material_issue != "" {
+      issues.push(material_issue)
     }
     if c.allows_existing_works && c.requires_first_publish {
       issues.push(

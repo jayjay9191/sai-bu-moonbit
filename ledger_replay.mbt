@@ -242,3 +242,21 @@ pub fn recorded_ledger_as_of(
     known_on,
   )
 }
+
+///|
+/// Older checkpoints lacked a follow-up section. Project the earliest archived
+/// follow-ups back by their recorded dates for those checkpoints.
+pub fn recorded_pending_items_at(
+  day : String,
+) -> Array[PendingItem] raise LedgerReplayError {
+  let checkpoint = recorded_ledger_at(day).checkpoint.known_on
+  let today = date_to_days(day)
+  let mut items : Array[PendingItem] = []
+  for i, (known, archived) in pending_item_checkpoints() {
+    if i > 0 && known > checkpoint {
+      break
+    }
+    items = archived
+  }
+  items.filter_map(item => pending_item_on(item, today))
+}

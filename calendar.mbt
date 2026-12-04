@@ -44,12 +44,10 @@ fn calendar_line(out : StringBuilder, text : String) -> Unit {
 }
 
 ///|
-fn explicit_stage_date(segment : String) -> String? {
+fn leading_deadline_date(segment : String) -> String? {
   let date = segment.clamped_view(end=10).to_owned()
   let suffix = segment.clamped_view(start=10).to_owned()
   if is_valid_date(date) &&
-    !suffix.contains("待定") &&
-    !suffix.contains("暂定") &&
     (
       suffix.is_empty() ||
       (suffix.iter().next() is Some(c) && c.is_whitespace()) ||
@@ -63,29 +61,41 @@ fn explicit_stage_date(segment : String) -> String? {
 }
 
 ///|
+fn deadline_segments(text : String) -> Iter[String] {
+  text
+  .replace_all(old="／", new="/")
+  .split("/")
+  .map(part => part.trim(chars="\t\n\r \u{00a0}\u{3000}").to_owned())
+}
+
+///|
+fn primary_deadline_text(comp : Competition) -> String {
+  deadline_segments(comp.deadline).next().unwrap_or("")
+}
+
+///|
 // Times without a full date stay in the source description.
-fn recorded_deadline_dates(comp : Competition) -> Array[String] {
+fn recorded_deadline_stages(comp : Competition) -> Array[(String, String)] {
   let first = comp.deadline_date
   if !is_valid_date(first) {
     return []
   }
-  let dates = [first]
-  let parts = comp.deadline
-    .replace_all(old="／", new="/")
-    .split("/")
-    .map(part => part.trim().to_owned())
-    .to_array()
-  if explicit_stage_date(parts[0]) != Some(first) {
-    return dates
+  let parts = deadline_segments(comp.deadline).to_array()
+  let primary = parts.get(0).unwrap_or("")
+  let stages = [(first, primary)]
+  if leading_deadline_date(primary) != Some(first) {
+    return stages
   }
   for i in 1..<parts.length() {
-    if explicit_stage_date(parts[i]) is Some(date) &&
+    if leading_deadline_date(parts[i]) is Some(date) &&
       date > first &&
-      !dates.contains(date) {
-      dates.push(date)
+      !tentative_deadline(parts[i]) &&
+      !text_has_unverified_marker(parts[i]) &&
+      !stages.any(stage => stage.0 == date) {
+      stages.push((date, parts[i]))
     }
   }
-  dates
+  stages
 }
 
 ///|
@@ -116,11 +126,11 @@ pub fn deadline_calendar(
   let stamp = as_of.replace_all(old="-", new="") + "T000000Z"
   let stages : Array[(String, Competition)] = []
   for comp in comps {
-    for date in recorded_deadline_dates(comp) {
+    for (date, deadline) in recorded_deadline_stages(comp) {
       if days is Some(limit) && date_to_days(date) - today >= limit {
         continue
       }
-      if row_verdict({ ..comp, deadline_date: date, }, today).verified {
+      if row_verdict_for_stage(comp, today, date, deadline).verified {
         stages.push((date, comp))
       }
     }

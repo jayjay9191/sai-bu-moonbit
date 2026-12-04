@@ -137,8 +137,7 @@ pub struct PreflightReport {
 ///|
 /// 未核实标记：deadline、奖金、note 里出现这些词，说明该行有字段没核实过。
 /// 逐字匹配，不猜含义；标记本身是数据里的原话。
-fn has_unverified_marker(c : Competition) -> Bool {
-  let text = c.deadline + "|" + c.prize + "|" + c.note
+fn text_has_unverified_marker(text : String) -> Bool {
   let markers = [
     "未核实", "待核对", "未确认", "待确认", "未公布", "打不开",
   ]
@@ -151,34 +150,75 @@ fn has_unverified_marker(c : Competition) -> Bool {
 }
 
 ///|
+fn tentative_deadline(text : String) -> Bool {
+  text.contains("待定") || text.contains("暂定")
+}
+
+///|
+fn closed_target(c : Competition) -> Bool {
+  let status = c.status.trim_start().to_owned()
+  status == "已截止" ||
+  [
+    "组委会已经提前关闭投稿", "组委会已提前关闭投稿", "已提前关闭投稿",
+    "投稿已关闭", "投稿已截止", "已关闭投稿", "已停止投稿", "赛事已取消",
+    "比赛已取消", "该赛事已取消",
+  ].any(marker => status.has_prefix(marker))
+}
+
+///|
 fn invalid_deadline_reason(comp : Competition) -> String {
   "截止日期缺失或格式无效：" + comp.deadline_date
+}
+
+///|
+fn deadline_metadata_issue(c : Competition) -> String {
+  if !valid_target_deadline(c) {
+    invalid_deadline_reason(c)
+  } else {
+    deadline_conflict(c)
+  }
+}
+
+///|
+fn deadline_evidence_issue(c : Competition, stage : String) -> String {
+  if closed_target(c) {
+    "投稿已关闭：" + c.status
+  } else if tentative_deadline(stage) ||
+    text_has_unverified_marker(stage + "|" + c.prize + "|" + c.note) {
+    "数据未核实：deadline/奖金/note 里有未核实标记"
+  } else {
+    ""
+  }
 }
 
 ///|
 /// 单行核验：截止格式与有效期 → 未核实标记 → 核验过期。
 /// 全过才算已核实。
 pub fn row_verdict(c : Competition, today : Int32) -> RowVerdict {
-  if !valid_target_deadline(c) {
+  row_verdict_for_stage(c, today, c.deadline_date, primary_deadline_text(c))
+}
+
+///|
+fn row_verdict_for_stage(
+  c : Competition,
+  today : Int32,
+  date : String,
+  stage : String,
+) -> RowVerdict {
+  let metadata = deadline_metadata_issue(c)
+  if metadata != "" {
+    return { competition: c.name, verified: false, reason: metadata, }
+  }
+  if date != "" && date_to_days(date) < today {
     return {
       competition: c.name,
       verified: false,
-      reason: invalid_deadline_reason(c),
+      reason: "已过截止：" + date,
     }
   }
-  if c.deadline_date != "" && date_to_days(c.deadline_date) < today {
-    return {
-      competition: c.name,
-      verified: false,
-      reason: "已过截止：" + c.deadline_date,
-    }
-  }
-  if has_unverified_marker(c) {
-    return {
-      competition: c.name,
-      verified: false,
-      reason: "数据未核实：deadline/奖金/note 里有未核实标记",
-    }
+  let evidence = deadline_evidence_issue(c, stage)
+  if evidence != "" {
+    return { competition: c.name, verified: false, reason: evidence, }
   }
   let verified = date_to_days(c.verified_at)
   if verified < 0 {
@@ -215,10 +255,11 @@ const BEIJING_OFFSET_MS : UInt64 = 28800000UL
 ///|
 // The primary stage starts with the structured date in the ledger.
 fn primary_deadline_minute(c : Competition) -> Int32? {
-  guard c.deadline.strip_prefix(c.deadline_date) is Some(suffix) else {
+  let primary = primary_deadline_text(c)
+  guard primary.strip_prefix(c.deadline_date) is Some(suffix) else {
     return None
   }
-  let time = suffix.trim_start()
+  let time = suffix.trim_start(chars="\t\n\r \u{00a0}\u{3000}")
   if time.has_prefix("零点") {
     return Some(0)
   }
@@ -298,10 +339,21 @@ pub fn certify_pack(
   if pack.gaps.length() > 0 {
     reasons.push("材料缺口 " + pack.gaps.length().to_string() + " 项")
   }
+  let materials_issue = material_list_issue(comp)
+  if materials_issue != "" {
+    reasons.push(materials_issue)
+  }
   if !row.verified {
     reasons.push("数据未核实/已过期，拒绝认证：" + row.reason)
-  } else if !valid_target_deadline(comp) {
-    reasons.push(invalid_deadline_reason(comp))
+  } else {
+    let metadata = deadline_metadata_issue(comp)
+    if metadata != "" {
+      reasons.push(metadata)
+    }
+    let evidence = deadline_evidence_issue(comp, primary_deadline_text(comp))
+    if evidence != "" {
+      reasons.push(evidence)
+    }
   }
   {
     work: work.name,

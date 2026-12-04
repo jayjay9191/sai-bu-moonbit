@@ -1472,3 +1472,91 @@ fn recorded_ledger_observations() -> Array[LedgerObservation] {
     },
   ]
 }
+
+///|
+fn pending_item_checkpoints() -> Array[(String, Array[PendingItem])] {
+  [
+    (
+      "2026-11-20",
+      [
+        {
+          id: "ai-play-format",
+          competition: "AI PLAY 72H 创作黑客松",
+          issue: "完整格式清单",
+          owner: "用户本人",
+          noted_at: "2026-11-13",
+          status: "已过时",
+          resolved_at: "2026-11-16",
+        },
+        {
+          id: "honor-engagement",
+          competition: "荣耀·英特尔 AI 智造创新赛",
+          issue: "转评赞达到10的确认",
+          owner: "用户本人",
+          noted_at: "2026-11-13",
+          status: "待确认",
+          resolved_at: "",
+        },
+        {
+          id: "huawei-materials",
+          competition: "华为小红书 Skill 创新赛",
+          issue: "晒单笔记、演示视频/GIF、200元券",
+          owner: "用户本人",
+          noted_at: "2026-11-13",
+          status: "待确认",
+          resolved_at: "",
+        },
+        {
+          id: "publication-window",
+          competition: "Qoder 高校创造力大赛",
+          issue: "镜像站发布时间条款",
+          owner: "用户本人",
+          noted_at: "2026-11-13",
+          status: "已确认",
+          resolved_at: "2026-11-18",
+        },
+      ],
+    ),
+    (
+      "2026-11-23",
+      [
+        {
+          id: "ai-play-format",
+          competition: "AI PLAY 72H 创作黑客松",
+          issue: "完整格式清单",
+          owner: "用户本人",
+          noted_at: "2026-11-13",
+          status: "已过时",
+          resolved_at: "2026-11-16",
+        },
+        {
+          id: "honor-engagement",
+          competition: "荣耀·英特尔 AI 智造创新赛",
+          issue: "转评赞达到10的确认",
+          owner: "用户本人",
+          noted_at: "2026-11-13",
+          status: "待确认",
+          resolved_at: "",
+        },
+        {
+          id: "huawei-materials",
+          competition: "华为小红书 Skill 创新赛",
+          issue: "晒单笔记、演示视频/GIF、200元券",
+          owner: "用户本人",
+          noted_at: "2026-11-13",
+          status: "待确认",
+          resolved_at: "",
+        },
+        {
+          id: "publication-window",
+          competition: "Qoder 高校创造力大赛",
+          issue: "镜像站发布时间条款",
+          owner: "用户本人",
+          noted_at: "2026-11-13",
+          status: "已确认",
+          resolved_at: "2026-11-18",
+        },
+      ],
+    ),
+  ]
+}

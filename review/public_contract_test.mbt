@@ -68,6 +68,7 @@ fn review_shortlist() -> (@lib.Work, Array[@lib.Competition]) {
   let ordinary = {
     ..model,
     name: "A",
+    deadline: "",
     deadline_date: "2026-12-01",
     verified_at: "2026-11-20",
     materials: ["fixture"],
@@ -443,7 +444,7 @@ test "review joint plan counts seven-target routes against a separate permutatio
   let required = ["poster", "proof", "proof", "", "video", "video", ""]
   let targets = names.map(name => {
     let i = names.search(name).unwrap()
-    let materials = if required[i] == "" { [] } else { [required[i]] }
+    let materials = if required[i] == "" { ["fixture"] } else { [required[i]] }
     let target = if name == "B" || name == "C" {
       choices[3]
     } else {

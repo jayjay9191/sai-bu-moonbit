@@ -507,10 +507,14 @@ fn cmd_review(args : Array[String]) -> Unit {
       println(
         "跟进事项（账龄从台账观察日计，已解决事项冻结）：",
       )
-      for recorded in @lib.all_pending_items() {
-        guard @lib.pending_item_on(recorded, today) is Some(item) else {
-          continue
-        }
+      let items = match args.get(offset) {
+        Some(day) => @lib.recorded_pending_items_at(day)
+        None =>
+          @lib.all_pending_items().filter_map(item => {
+            @lib.pending_item_on(item, today)
+          })
+      }
+      for item in items {
         let age = match @lib.pending_age(item, today) {
           Some(days) => "\{days}天"
           None => "账龄未知"
@@ -934,7 +938,8 @@ fn cmd_trace(args : Array[String]) -> Unit {
       match @lib.competition_by_name(args[2]) {
         Some(comp) => {
           println("== 引用校验追踪：\{w.name} → \{comp.name} ==")
-          let traces = @lib.trace_all_rules(w, comp)
+          let today = @lib.today_days(@env.now() + 28800000UL)
+          let traces = @lib.trace_all_rules_at(w, comp, today)
           for i in 0..<traces.length() {
             println(@lib.render_trace(traces[i]))
             println("")
