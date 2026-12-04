@@ -145,24 +145,26 @@ pub fn deadline_calendar(
   }
   let today = date_to_days(as_of)
   let stamp = as_of.replace_all(old="-", new="") + "T000000Z"
-  let stages : Array[(String, Competition)] = []
+  let stages : Array[(Int32, String, Int32?, Competition)] = []
   for comp in comps {
     for (date, deadline) in recorded_deadline_stages(comp) {
-      if days is Some(limit) && date_to_days(date) - today >= limit {
+      let cutoff = stage_deadline_second(date, deadline)
+      let local_day = local_deadline_day(date, cutoff)
+      if days is Some(limit) && local_day - today >= limit {
         continue
       }
       if row_verdict_for_stage(comp, today, date, deadline).verified {
-        stages.push((date, comp))
+        stages.push((local_day, date, cutoff, comp))
       }
     }
   }
   stages.sort_by((a, b) => {
-    let (date_a, comp_a) = a
-    let (date_b, comp_b) = b
-    if date_a == date_b {
+    let (day_a, _, _, comp_a) = a
+    let (day_b, _, _, comp_b) = b
+    if day_a == day_b {
       comp_a.name.compare(comp_b.name)
     } else {
-      date_a.compare(date_b)
+      day_a.compare(day_b)
     }
   })
   if stages.is_empty() {
@@ -176,9 +178,12 @@ pub fn deadline_calendar(
     calendar_line(out, line)
   }
   let uids : Map[String, Bool] = Map([])
-  for (stage_date, comp) in stages {
+  for (local_day, stage_date, cutoff, comp) in stages {
     let later = stage_date != comp.deadline_date
-    let date = stage_date.replace_all(old="-", new="")
+    let date = today_string(local_day.to_uint64() * 86400000UL).replace_all(
+      old="-",
+      new="",
+    )
     let name = canonical_entry(comp.name)
     let key = if later { name + "\n" + stage_date } else { name }
     let uid = sha256_hex(key) + "@sai-bu.invalid"
@@ -207,8 +212,9 @@ pub fn deadline_calendar(
       calendar_line(out, line)
     }
     for offset in alarms {
-      let alarm_day = date_to_days(stage_date) - offset
-      if alarm_day < today {
+      let alarm_day = local_day - offset
+      let alarm_second = (alarm_day - date_to_days(stage_date)) * 86400 + 32400
+      if alarm_day < today || (cutoff is Some(limit) && alarm_second >= limit) {
         continue
       }
       let (year, month, day) = civil_from_days(alarm_day)

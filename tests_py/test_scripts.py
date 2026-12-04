@@ -154,6 +154,19 @@ class TestSyncHelpers(unittest.TestCase):
         self.assertIsNotNone(m)
         self.assertEqual((m.group(1), m.group(2), m.group(3)), ("2026", "12", "06"))
 
+    def test_ledger_regression_l06_songjiang_compares_full_deadline(self):
+        name = "松江·创世纪 AI 游戏大赛"
+        for source_time, expected in (("23:59", True), ("08:00", False), ("", False)):
+            with self.subTest(source_time=source_time):
+                original = "2026-12-06 23:59"
+                target = {"name": name, "deadline": original, "deadline_date": "2026-12-06"}
+                page = f"<dl><dt>投稿截止时间</dt><dd>2026.12.06 {source_time}</dd></dl>"
+                report = sync_data.Report()
+                with patch.object(sync_data, "fetch", return_value=page), redirect_stdout(io.StringIO()):
+                    sync_data.check_songjiang(report, {"competitions": [target]})
+                self.assertEqual(target["deadline"], original)
+                self.assertEqual(name in report.verified, expected, report.lines)
+
     def test_emerge_deadline_regex(self):
         bundle = "9月10日起首日开放作品提交，12月6日零点截止提交，12月7日-12月15日开启评审"
         m = sync_data.re.search(r"(\d+)月(\d+)日零点截止提交", bundle)

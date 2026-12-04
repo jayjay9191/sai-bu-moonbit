@@ -36,10 +36,10 @@ pub fn contains_string(items : Array[String], target : String) -> Bool {
 ///|
 // Old ledger rows contain short aliases for exactly these two competition names.
 fn canonical_entry(name : String) -> String {
-  match name {
+  match name.trim().to_owned() {
     "Qoder" => "Qoder 高校创造力大赛"
     "AI PLAY" => "AI PLAY 72H 创作黑客松"
-    _ => name
+    canonical => canonical
   }
 }
 

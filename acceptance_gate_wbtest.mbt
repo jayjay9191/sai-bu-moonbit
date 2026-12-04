@@ -284,3 +284,106 @@ test "release acceptance 08 excludes explicit organizer closure from certificati
     (false, 0, false, true),
   )
 }
+
+///|
+test "ledger regression L01 honors a deadline written in Chinese hours and minutes" {
+  let utc_day = date_to_days("2026-12-01").to_uint64() * 86400000UL
+  let work = order_work()
+  let targets = [
+    { ..rfc_row("普通时刻"), deadline: "2026-12-01 12:00", },
+    { ..rfc_row("中文时刻"), deadline: "2026-12-01 12时00分", },
+  ]
+  let before = preflight(targets, [work], utc_day + 14340000UL)
+  assert_eq(before.certifiable_count, 2)
+  let cutoff = preflight(targets, [work], utc_day + 14400000UL)
+  let after = preflight(targets, [work], utc_day + 14460000UL)
+  assert_eq((cutoff.certifiable_count, after.certifiable_count), (0, 0))
+}
+
+///|
+test "ledger regression L02 compares explicit UTC deadlines including the next Beijing date" {
+  let utc_day = date_to_days("2026-12-01").to_uint64() * 86400000UL
+  let work = order_work()
+  let utc = { ..rfc_row("UTC 中午"), deadline: "2026-12-01 12:00 UTC", }
+  let beijing = {
+    ..rfc_row("北京时间晚八点"),
+    deadline: "2026-12-01 20:00 北京时间",
+  }
+  let same_day = preflight([utc, beijing], [work], utc_day + 14460000UL)
+  let same_cutoff = preflight([utc, beijing], [work], utc_day + 43200000UL)
+  let later = { ..rfc_row("UTC 晚八点"), deadline: "2026-12-01 20:00 UTC", }
+  let utc_late_cutoff = utc_day + 72000000UL
+  let next_day_before = preflight([later], [work], utc_late_cutoff - 1UL)
+  let next_day_at = preflight([later], [work], utc_late_cutoff)
+  assert_eq(
+    (
+      same_day.packs.map(pack => pack.certifiable),
+      same_cutoff.packs.map(pack => pack.certifiable),
+      next_day_before.today,
+      next_day_before.certifiable_count,
+      next_day_at.certifiable_count,
+    ),
+    ([true, true], [false, false], "2026-12-02", 1, 0),
+  )
+  let calendar = deadline_calendar([later], "2026-12-02", days=Some(1), alarm_days=[
+    0,
+  ])
+  assert_eq(rfc_lines(calendar, "DTSTART"), ["DTSTART;VALUE=DATE:20261202"])
+  assert_eq(rfc_lines(calendar, "TRIGGER"), [])
+}
+
+///|
+test "ledger regression L03 never schedules a reminder after the archived midnight cutoff" {
+  let snapshot = recorded_ledger_at("2026-11-20")
+  let target = snapshot.competitions
+    .iter()
+    .find_first(target => target.name == "支付宝智能体涌现奖")
+    .unwrap()
+  let output = deadline_calendar([target], "2026-11-20", alarm_days=[1, 0])
+  assert_eq(rfc_lines(output, "DTSTART"), ["DTSTART;VALUE=DATE:20261206"])
+  let reminders = rfc_lines(output, "TRIGGER;VALUE=DATE-TIME:")
+  assert_true(reminders.contains("TRIGGER;VALUE=DATE-TIME:20261205T010000Z"))
+  assert_eq(
+    reminders.filter(value => value > "TRIGGER;VALUE=DATE-TIME:20261205T160000Z"),
+    [],
+  )
+}
+
+///|
+test "ledger regression L04 reports duplicated requirements but counts a material once" {
+  let work = order_work()
+  let today = date_to_days("2026-11-20")
+  let target = { ..rfc_row("重复海报"), materials: ["海报", "海报"], }
+  let plan = plan_materials(work, [target], today, 1)
+  assert_eq(plan.materials, ["海报"])
+  let issue = validate_data([target], [work]).any(reason => {
+    reason.contains("重复") && reason.contains("海报")
+  })
+  let pack = generate_pack(work, target, [])
+  let verdict = certify_pack(work, target, [], row_verdict(target, today))
+  let reasons_use_one = verdict.reasons.any(reason => {
+    reason.contains("材料缺口 1 项")
+  })
+  assert_eq((issue, pack.gaps, reasons_use_one), (true, ["海报"], true))
+}
+
+///|
+test "ledger regression L05 trailing whitespace cannot bypass a recorded alias submission" {
+  let work = { ..order_work(), submitted_to: ["Qoder"], }
+  let official = rfc_row("Qoder 高校创造力大赛")
+  let padded = { ..official, name: official.name + " ", }
+  let today = date_to_days("2026-11-20")
+  let official_plan = submission_options(work, [official], today)[0]
+  let padded_plan = submission_options(work, [padded], today)[0]
+  assert_false(official_plan.can_submit)
+  let duplicate = validate_data([official, padded], [work]).any(issue => {
+    issue.contains("名字重复")
+  })
+  assert_eq(
+    (padded.matches_name("Qoder"), duplicate, padded_plan.can_submit),
+    (true, true, false),
+  )
+  assert_true(
+    padded_plan.reasons.any(reason => reason.contains("已登记投稿")),
+  )
+}

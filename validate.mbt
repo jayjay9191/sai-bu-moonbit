@@ -41,13 +41,25 @@ fn blank_ledger_value(value : String) -> Bool {
 }
 
 ///|
-fn material_list_issue(c : Competition) -> String {
+fn material_list_issue(
+  c : Competition,
+  check_duplicates~ : Bool = true,
+) -> String {
   let prefix = "比赛《" + c.name + "》材料清单"
   if c.materials.is_empty() {
     return prefix + "为空"
   }
   if c.materials.any(blank_ledger_value) {
     return prefix + "有空白项"
+  }
+  if check_duplicates {
+    let seen = Set([])
+    for material in c.materials {
+      if seen.contains(material) {
+        return prefix + "有重复项：" + material
+      }
+      seen.insert(material)
+    }
   }
   ""
 }

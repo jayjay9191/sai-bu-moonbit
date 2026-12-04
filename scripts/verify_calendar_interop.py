@@ -40,7 +40,11 @@ def check_export(as_of, window, expected_dates):
         assert event["DTSTART"].params["VALUE"] == "DATE"
         assert event.decoded("DTSTAMP").utcoffset() == timedelta(0)
         alert_days = [day - timedelta(days=days) for days in OFFSETS]
-        expected_alerts = [datetime.combine(day, UTC_ALERT) for day in alert_days if day >= date.fromisoformat(as_of)]
+        # The archived Emerge Award closes at Beijing midnight on December 6.
+        midnight_event = str(event["SUMMARY"]) == "支付宝智能体涌现奖" and day == date(2026, 12, 6)
+        expected_alerts = [datetime.combine(alert_day, UTC_ALERT) for alert_day in alert_days
+                           if alert_day >= date.fromisoformat(as_of)
+                           and not (midnight_event and alert_day == day)]
         reminders = event.walk("VALARM")
         assert [alert.decoded("TRIGGER") for alert in reminders] == expected_alerts
         assert all(not alert.errors and alert["ACTION"] == "DISPLAY" and alert["DESCRIPTION"]
@@ -56,8 +60,8 @@ if __name__ == "__main__":
         "2026-11-15", 30,
         "2026-11-17 2026-11-30 2026-11-30 2026-12-01 2026-12-01 "
         "2026-12-04 2026-12-06 2026-12-06 2026-12-07 2026-12-09",
-    ) == 29
+    ) == 28
     assert check_export("2026-11-20", 14, "2026-11-30 2026-11-30 2026-12-01 2026-12-01") == 12
-    assert check_export("2026-12-02", 14, "2026-12-04 2026-12-06 2026-12-06 2026-12-07 2026-12-09 2026-12-15") == 14
+    assert check_export("2026-12-02", 14, "2026-12-04 2026-12-06 2026-12-06 2026-12-07 2026-12-09 2026-12-15") == 13
     assert check_export("2026-11-20", 1, "") == 0
-    print("PASS icalendar recovery: 20 all-day events, 55 UTC reminders, empty window and Native/JS parity")
+    print("PASS icalendar recovery: 20 all-day events, 53 UTC reminders, empty window and Native/JS parity")

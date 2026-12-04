@@ -215,7 +215,8 @@ fn row_verdict_for_stage(
   if metadata != "" {
     return { competition: c.name, verified: false, reason: metadata, }
   }
-  if date != "" && date_to_days(date) < today {
+  if date != "" &&
+    local_deadline_day(date, stage_deadline_second(date, stage)) < today {
     return {
       competition: c.name,
       verified: false,
@@ -259,46 +260,94 @@ fn row_verdict_for_stage(
 const BEIJING_OFFSET_MS : UInt64 = 28800000UL
 
 ///|
-// The primary stage starts with the structured date in the ledger.
-fn primary_deadline_second(c : Competition) -> Int32? {
-  guard deadline_date_and_suffix(primary_deadline_text(c))
-    is Some((date, suffix)) &&
-    date == c.deadline_date else {
+// Pull a one- or two-digit clock component, leaving its unit or delimiter.
+fn take_clock_number(text : String) -> (Int32, String)? {
+  let digits = text.iter().take_while(c => c.is_ascii_digit()).to_array()
+  if digits.is_empty() || digits.length() > 2 {
+    return None
+  }
+  let value = digits.fold(init=0, (n, ch) => n * 10 + digit_value(ch))
+  Some((value, text.clamped_view(start=digits.length()).to_owned()))
+}
+
+///|
+fn parse_clock(time : String) -> (Int32, String)? {
+  if time.strip_prefix("零点") is Some(rest) {
+    return Some((0, rest.to_owned()))
+  }
+  guard take_clock_number(time) is Some((hour, separator)) else { return None }
+  let chinese = separator.has_prefix("时") || separator.has_prefix("点")
+  if !chinese && !separator.has_prefix(":") {
+    return None
+  }
+  let minutes_text = separator.clamped_view(start=1).trim_start().to_owned()
+  let (minute, tail) = match take_clock_number(minutes_text) {
+    Some(parts) => parts
+    None => if chinese { (0, minutes_text) } else { return None }
+  }
+  let (second, suffix) = if chinese {
+    if tail.strip_prefix("分") is Some(after_minutes) {
+      let remaining = after_minutes.trim_start().to_owned()
+      match take_clock_number(remaining) {
+        Some((n, seconds_unit)) if seconds_unit.has_prefix("秒") =>
+          (n, seconds_unit.clamped_view(start=1).to_owned())
+        _ => (0, remaining)
+      }
+    } else {
+      (0, tail)
+    }
+  } else if tail.strip_prefix(":") is Some(after_minutes) {
+    guard take_clock_number(after_minutes.to_owned()) is Some(parts) else {
+      return None
+    }
+    parts
+  } else {
+    (0, tail)
+  }
+  if (hour < 24 && minute < 60 && second < 60) ||
+    (hour == 24 && minute == 0 && second == 0) {
+    Some((hour * 3600 + minute * 60 + second, suffix))
+  } else {
+    None
+  }
+}
+
+///|
+fn utc_clock_label(text : String) -> Bool {
+  text == "UTC" ||
+  text.has_prefix("UTC ") ||
+  text.has_prefix("UTC:") ||
+  text.has_prefix("UTC)") ||
+  text.has_prefix("UTC）")
+}
+
+///|
+// Returns Beijing seconds from midnight on the recorded source date.
+// A UTC time can therefore land on the next Beijing date.
+fn stage_deadline_second(date : String, stage : String) -> Int32? {
+  guard deadline_date_and_suffix(stage) is Some((stated, suffix)) &&
+    stated == date else {
     return None
   }
   let mut time = suffix
     .replace_all(old="：", new=":")
     .trim_start(chars="（( \t\n\r\u{00a0}\u{3000}")
     .to_owned()
-  if time.strip_prefix("北京时间") is Some(rest) {
+  let prefix_utc = utc_clock_label(time)
+  if prefix_utc {
+    time = time.clamped_view(start=3).trim_start(chars=": \t").to_owned()
+  } else if time.strip_prefix("北京时间") is Some(rest) {
     time = rest.trim_start(chars=":（( \t\n\r\u{00a0}\u{3000}").to_owned()
   }
-  if time.has_prefix("零点") {
-    return Some(0)
-  }
-  let chars = time.iter().take(8).to_array()
-  guard chars is [a, b, ':', d, e, ..] &&
-    [a, b, d, e].iter().all(ch => ch.is_ascii_digit()) else {
-    return None
-  }
-  let hour = 10 * digit_value(a) + digit_value(b)
-  let minute = 10 * digit_value(d) + digit_value(e)
-  let seconds = if chars.get(5) is Some(':') {
-    guard chars is [_, _, _, _, _, ':', tens, ones] &&
-      tens.is_ascii_digit() &&
-      ones.is_ascii_digit() else {
-      return None
-    }
-    10 * digit_value(tens) + digit_value(ones)
-  } else {
-    0
-  }
-  if (hour < 24 && minute < 60 && seconds < 60) ||
-    (hour == 24 && minute == 0 && seconds == 0) {
-    Some(3600 * hour + 60 * minute + seconds)
-  } else {
-    None
-  }
+  guard parse_clock(time) is Some((seconds, tail)) else { return None }
+  let tail = tail.trim_start(chars="（( \t").to_owned()
+  let utc = prefix_utc || utc_clock_label(tail) || tail == "Z"
+  Some(seconds + (if utc { 28800 } else { 0 }))
+}
+
+///|
+fn local_deadline_day(date : String, cutoff : Int32?) -> Int32 {
+  date_to_days(date) + (if cutoff.unwrap_or(0) > 86400 { 1 } else { 0 })
 }
 
 ///|
@@ -307,10 +356,13 @@ pub fn row_verdict_at(c : Competition, now_ms : UInt64) -> RowVerdict {
   let beijing_ms = now_ms + BEIJING_OFFSET_MS
   let today = today_days(beijing_ms)
   let row = row_verdict(c, today)
+  let prior_days = today.to_int64() - date_to_days(c.deadline_date).to_int64()
+  let elapsed = prior_days * 86400000L +
+    (beijing_ms % 86400000UL).to_int().to_int64()
   if row.verified &&
-    c.deadline_date == today_string(beijing_ms) &&
-    primary_deadline_second(c) is Some(cutoff) &&
-    beijing_ms % 86400000UL >= cutoff.to_uint64() * 1000UL {
+    stage_deadline_second(c.deadline_date, primary_deadline_text(c))
+    is Some(cutoff) &&
+    elapsed >= cutoff.to_int64() * 1000L {
     { ..row, verified: false, reason: "已过截止：" + c.deadline, }
   } else {
     row
@@ -363,7 +415,7 @@ pub fn certify_pack(
   if pack.gaps.length() > 0 {
     reasons.push("材料缺口 " + pack.gaps.length().to_string() + " 项")
   }
-  let materials_issue = material_list_issue(comp)
+  let materials_issue = material_list_issue(comp, check_duplicates=false)
   if materials_issue != "" {
     reasons.push(materials_issue)
   }

@@ -392,19 +392,40 @@ def check_songjiang(report: Report, data: dict):
     except Exception as e:
         report.fail(f"页面打不开：{type(e).__name__}: {e}")
         return
-    m = re.search(r"投稿截止时间</dt><dd>(\d{4})\.(\d{2})\.(\d{2})", page)
-    if m:
-        page_date = f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
-        if page_date == comp["deadline_date"]:
-            report.ok(f"投稿截止 {page_date}，与台账一致")
-            report.mark_verified(comp["name"], "投稿截止已确认")
-        else:
-            report.add(
-                f"  [需人工确认] 投稿截止是 {page_date}，台账是 "
-                f"{comp['deadline_date']}，不一致，未自动改"
-            )
+    match = re.search(r"投稿截止时间\s*</dt>\s*<dd\b[^>]*>\s*([^<]+)", page)
+    if match is None:
+        report.unknown("页面里找不到“投稿截止时间”对应的日期与时刻")
+        return
+    page_deadline = songjiang_deadline(match[1].strip())
+    ledger_deadline = songjiang_deadline(comp["deadline"])
+    if page_deadline is None or ledger_deadline is None:
+        report.unknown("投稿截止日期或具体时刻未完整确认")
+    elif page_deadline == ledger_deadline and page_deadline.date().isoformat() == comp["deadline_date"]:
+        report.ok(f"投稿截止 {page_deadline.isoformat(sep=' ')}，与台账一致")
+        report.mark_verified(comp["name"], "投稿截止日期和时刻已确认")
     else:
-        report.unknown("页面里找不到“投稿截止时间”对应的日期")
+        report.add(
+            f"  [需人工确认] 投稿截止是 {page_deadline.isoformat(sep=' ')}，台账是 "
+            f"{comp['deadline']}，不一致，未自动改"
+        )
+
+
+def songjiang_deadline(value: str):
+    """Parse the published Beijing deadline, requiring date and clock together."""
+    match = re.match(
+        r"^(\d{4}[-.]\d{2}[-.]\d{2})\s+(\d{1,2}[:：]\d{2}(?:[:：]\d{2})?)"
+        r"(?=\s|[（(]|$)",
+        value,
+    )
+    if match is None:
+        return None
+    day = match[1].replace(".", "-")
+    hour, *rest = match[2].replace("：", ":").split(":")
+    clock = ":".join([hour.zfill(2), *rest])
+    try:
+        return datetime.fromisoformat(f"{day} {clock}")
+    except ValueError:
+        return None
 
 
 def check_emerge(report: Report, data: dict):

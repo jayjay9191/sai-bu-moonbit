@@ -356,11 +356,11 @@ moon run cmd/main -- calendar 2026-11-20 --days 14 > deadlines.ics
 moon run cmd/main -- calendar 2026-11-20 --days 14 --alarm-days 7,3,1,0 > deadlines.ics
 ```
 
-为每个截止事件加入提前 7、3、1 天和当天的 `VALARM`。提醒时间固定为北京时间 09:00（UTC+8），文件写入对应的 UTC 时刻。只导出审计日及之后的提醒，事件日期和 UID 使用原有口径。无 `--alarm-days` 时只导出日历事件。验收脚本用归档样例独立核对提醒日期和 UTC 时间。
+为每个截止事件加入提前 7、3、1 天和当天的 `VALARM`。提醒时间固定为北京时间 09:00（UTC+8），文件写入对应的 UTC 时刻。只导出审计日及之后且早于明确截止时刻的提醒。明确使用 UTC 的截止时刻换算为北京时间，跨日时按换算后的日期显示。无 `--alarm-days` 时只导出日历事件。验收脚本用归档样例独立核对提醒日期和 UTC 时间。
 
 CI 已增加证据审计、顺序规划和日期错误输入的 CLI 回归。
 日历互操作测试比较 Native 和 JavaScript CLI 的 UTF-8 原始字节，再用 Python `icalendar` 独立读回
-三个日期窗口的 20 个全天事件和 55 个 UTC 提醒，并验证无事件窗口输出为空。
+三个日期窗口的 20 个全天事件和 53 个 UTC 提醒，并验证无事件窗口输出为空。
 
 ```sh
 python -m pip install 'icalendar==7.3.2'

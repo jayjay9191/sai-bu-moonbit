@@ -67,8 +67,12 @@ fn assemble_pack(
 ) -> SubmissionPack {
   let ready : Array[String] = []
   let gaps : Array[String] = []
-  for i in 0..<comp.materials.length() {
-    let m = comp.materials[i]
+  let materials = []
+  for m in comp.materials {
+    if materials.contains(m) {
+      continue
+    }
+    materials.push(m)
     if contains_string(work.materials_ready, m) {
       ready.push(m)
     } else {
@@ -93,7 +97,7 @@ fn assemble_pack(
     competition: comp.name,
     title: "[" + work.name + "] " + work.oneliner,
     oneliner: work.oneliner,
-    materials: comp.materials.copy(),
+    materials,
     ready,
     gaps,
     blocked,
