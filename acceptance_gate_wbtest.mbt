@@ -193,3 +193,94 @@ test "acceptance unknown publication metadata does not assert an existing public
     )
   }
 }
+
+///|
+test "release acceptance 05 honors explicit Beijing deadline spellings" {
+  let midnight = date_to_days("2026-12-01").to_uint64() * 86400000UL -
+    28800000UL
+  let noon = midnight + 43200000UL
+  let work = order_work()
+  let targets = [
+    { ..rfc_row("标准注明"), deadline: "2026-12-01 12:00", },
+    {
+      ..rfc_row("明确北京时间"),
+      deadline: "2026-12-01 北京时间 12:00",
+    },
+    { ..rfc_row("全角冒号"), deadline: "2026-12-01 12：00", },
+    { ..rfc_row("括号内时刻"), deadline: "2026-12-01（12:00）", },
+  ]
+  assert_eq(preflight(targets, [work], noon - 60000UL).certifiable_count, 4)
+  let after = noon + 60000UL
+  let rows = targets.map(target => row_verdict_at(target, after).verified)
+  let report = preflight(targets, [work], after)
+  assert_eq((rows, report.certifiable_count), ([false, false, false, false], 0))
+  assert_eq(
+    preflight(targets, [work], after, date_only=true).certifiable_count,
+    4,
+  )
+}
+
+///|
+test "release acceptance 06 compares deadline seconds without premature refusal" {
+  let midnight = date_to_days("2026-12-01").to_uint64() * 86400000UL -
+    28800000UL
+  let cutoff = midnight + 3630000UL
+  let target = { ..rfc_row("精确到秒"), deadline: "2026-12-01 01:00:30", }
+  let work = order_work()
+  let samples = [cutoff - 1000UL, cutoff - 1UL, cutoff, cutoff + 1UL]
+  let rows = samples.map(at => row_verdict_at(target, at).verified)
+  let counts = samples.map(at => {
+    preflight([target], [work], at).certifiable_count
+  })
+  assert_eq((rows, counts), ([true, true, false, false], [1, 1, 0, 0]))
+}
+
+///|
+test "release acceptance 07 rejects a source deadline after a text label that conflicts with the ledger" {
+  let target = {
+    ..rfc_row("原文日期冲突"),
+    deadline: "截止日期：2026-11-30 18:00",
+  }
+  let work = order_work()
+  let now = date_to_days("2026-12-01").to_uint64() * 86400000UL
+  let valid = { ..target, deadline: "截止日期：2026-12-01 18:00", }
+  assert_eq(preflight([valid], [work], now).certifiable_count, 1)
+  let report = preflight([target], [work], now)
+  let mismatch = report.validate_issues.any(issue => {
+    issue.contains("截止日期不一致")
+  })
+  let calendar = deadline_calendar([target], "2026-12-01")
+  assert_eq(
+    (mismatch, report.certifiable_count, calendar.is_empty()),
+    (true, 0, true),
+  )
+}
+
+///|
+test "release acceptance 08 excludes explicit organizer closure from certification and calendar" {
+  let target = {
+    ..rfc_row("正式投稿"),
+    status: "主办方已关闭投稿，不再接收作品",
+  }
+  let work = order_work()
+  let now = date_to_days("2026-11-20").to_uint64() * 86400000UL
+  let open = {
+    ..target,
+    status: "主办方尚未关闭投稿，仍接收作品",
+  }
+  assert_eq(preflight([open], [work], now).certifiable_count, 1)
+  assert_false(deadline_calendar([open], "2026-11-20").is_empty())
+  let row = row_verdict_at(target, now)
+  let report = preflight([target], [work], now)
+  let options = submission_options(work, [target], date_to_days("2026-11-20"))
+  let calendar = deadline_calendar([target], "2026-11-20")
+  assert_eq(
+    (
+      row.verified,
+      report.certifiable_count,
+      options[0].can_submit,
+      calendar.is_empty(),
+    ),
+    (false, 0, false, true),
+  )
+}

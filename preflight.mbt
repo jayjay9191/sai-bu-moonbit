@@ -156,12 +156,18 @@ fn tentative_deadline(text : String) -> Bool {
 
 ///|
 fn closed_target(c : Competition) -> Bool {
-  let status = c.status.trim_start().to_owned()
+  let raw = c.status.trim_start().to_owned()
+  let mut status = raw
+  for subject in ["组委会", "主办方"] {
+    if raw.strip_prefix(subject) is Some(rest) {
+      status = rest.trim_start(chars=":： \t\r\n\u{00a0}\u{3000}").to_owned()
+      break
+    }
+  }
   status == "已截止" ||
   [
-    "组委会已经提前关闭投稿", "组委会已提前关闭投稿", "已提前关闭投稿",
-    "投稿已关闭", "投稿已截止", "已关闭投稿", "已停止投稿", "赛事已取消",
-    "比赛已取消", "该赛事已取消",
+    "已经提前关闭投稿", "已提前关闭投稿", "投稿已关闭", "投稿已截止",
+    "已关闭投稿", "已停止投稿", "赛事已取消", "比赛已取消", "该赛事已取消",
   ].any(marker => status.has_prefix(marker))
 }
 
@@ -254,24 +260,42 @@ const BEIJING_OFFSET_MS : UInt64 = 28800000UL
 
 ///|
 // The primary stage starts with the structured date in the ledger.
-fn primary_deadline_minute(c : Competition) -> Int32? {
-  let primary = primary_deadline_text(c)
-  guard primary.strip_prefix(c.deadline_date) is Some(suffix) else {
+fn primary_deadline_second(c : Competition) -> Int32? {
+  guard deadline_date_and_suffix(primary_deadline_text(c))
+    is Some((date, suffix)) &&
+    date == c.deadline_date else {
     return None
   }
-  let time = suffix.trim_start(chars="\t\n\r \u{00a0}\u{3000}")
+  let mut time = suffix
+    .replace_all(old="：", new=":")
+    .trim_start(chars="（( \t\n\r\u{00a0}\u{3000}")
+    .to_owned()
+  if time.strip_prefix("北京时间") is Some(rest) {
+    time = rest.trim_start(chars=":（( \t\n\r\u{00a0}\u{3000}").to_owned()
+  }
   if time.has_prefix("零点") {
     return Some(0)
   }
-  let chars = time.iter().take(5).to_array()
-  guard chars is [a, b, ':', d, e] &&
+  let chars = time.iter().take(8).to_array()
+  guard chars is [a, b, ':', d, e, ..] &&
     [a, b, d, e].iter().all(ch => ch.is_ascii_digit()) else {
     return None
   }
   let hour = 10 * digit_value(a) + digit_value(b)
   let minute = 10 * digit_value(d) + digit_value(e)
-  if (hour < 24 && minute < 60) || (hour == 24 && minute == 0) {
-    Some(60 * hour + minute)
+  let seconds = if chars.get(5) is Some(':') {
+    guard chars is [_, _, _, _, _, ':', tens, ones] &&
+      tens.is_ascii_digit() &&
+      ones.is_ascii_digit() else {
+      return None
+    }
+    10 * digit_value(tens) + digit_value(ones)
+  } else {
+    0
+  }
+  if (hour < 24 && minute < 60 && seconds < 60) ||
+    (hour == 24 && minute == 0 && seconds == 0) {
+    Some(3600 * hour + 60 * minute + seconds)
   } else {
     None
   }
@@ -285,8 +309,8 @@ pub fn row_verdict_at(c : Competition, now_ms : UInt64) -> RowVerdict {
   let row = row_verdict(c, today)
   if row.verified &&
     c.deadline_date == today_string(beijing_ms) &&
-    primary_deadline_minute(c) is Some(cutoff) &&
-    (beijing_ms % 86400000UL / 60000UL).to_int() >= cutoff {
+    primary_deadline_second(c) is Some(cutoff) &&
+    beijing_ms % 86400000UL >= cutoff.to_uint64() * 1000UL {
     { ..row, verified: false, reason: "已过截止：" + c.deadline, }
   } else {
     row

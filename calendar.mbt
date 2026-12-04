@@ -44,9 +44,25 @@ fn calendar_line(out : StringBuilder, text : String) -> Unit {
 }
 
 ///|
-fn leading_deadline_date(segment : String) -> String? {
-  let date = segment.clamped_view(end=10).to_owned()
-  let suffix = segment.clamped_view(start=10).to_owned()
+fn deadline_date_and_suffix(segment : String) -> (String, String)? {
+  let mut value = segment.trim_start().to_owned()
+  for
+    prefix in [
+      "截止日期", "截止时间", "报名截止", "投稿截止", "提交截止",
+      "截止",
+    ] {
+    if value.strip_prefix(prefix) is Some(rest) {
+      let rest = rest.to_owned()
+      if rest.has_prefix(":") ||
+        rest.has_prefix("：") ||
+        (rest.iter().next() is Some(c) && c.is_whitespace()) {
+        value = rest.trim_start(chars=":： \t\n\r\u{00a0}\u{3000}").to_owned()
+        break
+      }
+    }
+  }
+  let date = value.clamped_view(end=10).to_owned()
+  let suffix = value.clamped_view(start=10).to_owned()
   if is_valid_date(date) &&
     (
       suffix.is_empty() ||
@@ -54,10 +70,15 @@ fn leading_deadline_date(segment : String) -> String? {
       suffix.has_prefix("（") ||
       suffix.has_prefix("(")
     ) {
-    Some(date)
+    Some((date, suffix))
   } else {
     None
   }
+}
+
+///|
+fn leading_deadline_date(segment : String) -> String? {
+  deadline_date_and_suffix(segment).map(parsed => parsed.0)
 }
 
 ///|
