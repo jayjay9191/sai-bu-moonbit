@@ -420,18 +420,19 @@ def verify_preflight_diff(prior, current):
 
 def verify_historical_preflight():
     preflight = run("preflight", "2026-11-23")
-    assert "投稿包认证：84 个，可提交 2 个，P0 挡住 4 个" in preflight
+    assert "投稿包认证：84 个，可提交 0 个，P0 挡住 4 个" in preflight
     prior = run("preflight", "2026-11-20")
-    assert "投稿包认证：84 个，可提交 2 个，P0 挡住 3 个" in prior
+    assert "投稿包认证：84 个，可提交 0 个，P0 挡住 3 个" in prior
     assert "验价尺 → 魔搭" not in prior and "验价尺 → 魔搭" in preflight
     trial = run("pack", "小店日结", "支付宝智能体涌现奖")
     assert "缺口（0 项）" in trial
-    assert re.search(r"可提交：\n(?:  - .*\n)*  - 小店日结 → 支付宝智能体涌现奖", preflight), preflight
+    assert "台账已登记投稿，不重复提交" in trial
+    assert '可提交：\nP0 挡住：' in preflight
     digest = re.search(r"清单 SHA-256：([0-9a-f]{64})", preflight).group(1)
     historical = run("preflight", "2026-11-15")
     assert "今天：2026-11-15" in historical
     assert "台账快照：2026-11-15 · Git 6d20bc3" in historical
-    assert "投稿包认证：57 个，可提交 2 个，P0 挡住 3 个" in historical
+    assert "投稿包认证：57 个，可提交 0 个，P0 挡住 3 个" in historical
     assert "证据收录：2026-11-23 · 发生日：未知" in preflight
     verify_archived_manifests({"2026-11-15": historical, "2026-11-20": prior, "2026-11-23": preflight})
     retrospective = run("preflight", "2026-11-20", "--known-on", "2026-11-23")
@@ -486,7 +487,7 @@ def main():
     assert "推荐顺序：0步；未可安排：21项" in order
     for name in ("Qoder 高校创造力大赛", "AI PLAY 72H 创作黑客松", "魔搭 AI+∞ 第三期「AI 造游戏」"):
         assert f"{name} | 当前可提交 false" in order
-    assert "首次发布冲突" in order and "台账已登记投稿，不重复规划" in order
+    assert "首次发布冲突" in order and "台账已登记投稿，不重复提交" in order
     names = ("Qoder 高校创造力大赛", "AI PLAY 72H 创作黑客松", "魔搭 AI+∞ 第三期「AI 造游戏」")
     exact = json.loads(run("order-exact", "第零次黎明", "2026-11-20", *names))
     assert exact["steps"] == [] and {row["name"] for row in exact["remaining"]} == set(names)
@@ -607,12 +608,12 @@ def main():
     assert run("order-materials", "第零次黎明", "2026-11-20", "4", "Qoder 高校创造力大赛", success=False) == ""
     print("PASS joint budgets against independent material subsets and legal permutations")
     materials = run("materials-plan", "小店日结", "2026-11-20", "3")
-    assert "已具备条件：1；补齐后新增：2" in materials
+    assert "已具备条件：0；补齐后新增：2" in materials
     assert [line for line in materials.splitlines() if line.startswith("待补材料")] == [
         "待补材料 | 作品策划案", "待补材料 | PPT（发邮箱）", "待补材料 | AIUI 智能体（Rokid AIUI Studio）"]
     assert "满足台账认证 | Rokid Spatial Joy 2026" in materials
     assert "满足台账认证 | 第十一届全国青年人工智能创新创业大赛" in materials
-    assert "已具备条件：1；补齐后新增：0" in run("materials-plan", "小店日结", "2026-11-20", "0")
+    assert "已具备条件：0；补齐后新增：0" in run("materials-plan", "小店日结", "2026-11-20", "0")
     frontier = run("materials-plan", "小店日结", "2026-11-20", "frontier")
     headers = [line for line in frontier.splitlines() if line.startswith("预算 ")]
     assert len(headers) == 4
@@ -632,7 +633,7 @@ def main():
     assert "已有其他投稿记录" in zhihu and "认证结论：不可提交" in zhihu
     for entry, expected_count in zip(machine["plans"], (0, 1, 1, 2)):
         assert len(entry["plan"]["unlocked"]) == expected_count
-        assert len(entry["plan"]["ready"]) == 1
+        assert entry["plan"]["ready"] == []
         assert len(entry["plan"]["materials"]) <= entry["budget"]
         assert entry["optimal_count"] >= 1
         assert set(entry["required_materials"]) <= set(entry["plan"]["materials"]) <= set(entry["possible_materials"])
@@ -673,7 +674,7 @@ def main():
     assert len(data["competitions"]) == 21 and len(data["works"]) == 4
     assert len(data["followups"]) == 4
     print("PASS six citations, 84 decisions, eight missing proofs, four follow-ups, expired evidence and CLI input checks")
-    print("PASS 84 packs / 2 certifiable / 4 P0; real Dawn has no eligible route")
+    print("PASS 84 packs / 0 certifiable / 4 P0; real Dawn has no eligible route")
     print("Manifest SHA-256:", digest)
 
 

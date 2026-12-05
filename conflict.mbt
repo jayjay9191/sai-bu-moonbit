@@ -34,11 +34,12 @@ pub fn contains_string(items : Array[String], target : String) -> Bool {
 }
 
 ///|
-// Old ledger rows contain short aliases for exactly these two competition names.
+// Old ledger rows contain these aliases for the same submission targets.
 fn canonical_entry(name : String) -> String {
   match name.trim().to_owned() {
     "Qoder" => "Qoder 高校创造力大赛"
     "AI PLAY" => "AI PLAY 72H 创作黑客松"
+    "涌现奖" => "支付宝智能体涌现奖"
     canonical => canonical
   }
 }
@@ -50,7 +51,8 @@ fn same_entry(left : String, right : String) -> Bool {
 
 ///|
 fn known_platform_entry(name : String) -> Bool {
-  name == "itch.io 游戏上架" || name == "TapTap 游戏上架"
+  let target = canonical_entry(name)
+  target == "itch.io 游戏上架" || target == "TapTap 游戏上架"
 }
 
 ///|
@@ -109,7 +111,7 @@ fn first_publish_decision(work : Work, comp : Competition) -> (String, String) {
 ///|
 /// 只按已核实的赛事层级裁定。其他比赛名保留为待核实。
 fn prior_entry_scope(name : String) -> (String, String) {
-  match name {
+  match canonical_entry(name) {
     "第十九届全国大学生软件创新大赛" =>
       ("范围内", "https://aisoft.lnpu.edu.cn/info/1028/12632.htm")
     "第二十届全国大学生软件创新大赛" =>

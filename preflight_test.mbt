@@ -291,7 +291,7 @@ test "preflight on real data at 2026-11-23" {
   }
   assert_eq(verified_rows, 13)
   assert_eq(report.packs.length(), 84)
-  assert_eq(report.certifiable_count, 2)
+  assert_eq(report.certifiable_count, 0)
   assert_eq(report.blocked_count, 4)
   assert_eq(report.collisions.length(), 3)
   assert_eq(report.manifest_hash.length(), 64)
@@ -341,7 +341,7 @@ test "certify dawn to moda is blocked with P0 and gaps" {
 }
 
 ///|
-test "certify xiaodian and suqiu to emerge are submittable" {
+test "real emerge submissions cannot be certified twice" {
   let comps = @sai-bu-moonbit.all_competitions()
   match @sai-bu-moonbit.competition_by_name("支付宝智能体涌现奖") {
     Some(emerge) => {
@@ -355,8 +355,13 @@ test "certify xiaodian and suqiu to emerge are submittable" {
           Some(w) => {
             let conflicts = @sai-bu-moonbit.detect_conflicts(w, comps)
             let v = @sai-bu-moonbit.certify_pack(w, emerge, conflicts, row)
-            assert_true(v.certifiable)
-            assert_eq(v.reasons.length(), 0)
+            assert_false(v.certifiable)
+            assert_false(v.blocked)
+            assert_eq(v.reasons, ["台账已登记投稿，不重复提交"])
+            let fresh = { ..w, submitted_to: [], }
+            assert_true(
+              @sai-bu-moonbit.certify_pack(fresh, emerge, [], row).certifiable,
+            )
           }
           None => assert_true(false)
         }
@@ -393,8 +398,12 @@ test "certification refuses unknown release date even with all materials" {
   }
   let checked = @sai-bu-moonbit.detect_conflicts(released, [comp])
   assert_eq(checked.length(), 0)
-  assert_true(
+  assert_false(
     @sai-bu-moonbit.certify_pack(released, comp, checked, row).certifiable,
+  )
+  let first_attempt = { ..released, submitted_to: [], }
+  assert_true(
+    @sai-bu-moonbit.certify_pack(first_attempt, comp, checked, row).certifiable,
   )
 }
 
@@ -441,7 +450,7 @@ test "prior entry requires scope evidence before certifying a complete pack" {
     assert_eq(conflicts.length(), if expected == "通过" { 0 } else { 1 })
     let row = @sai-bu-moonbit.row_verdict(comp, 20772)
     let pack = @sai-bu-moonbit.certify_pack(work, comp, conflicts, row)
-    assert_eq(pack.certifiable, expected == "通过")
+    assert_eq(pack.certifiable, expected == "通过" && entry != comp.name)
     assert_eq(pack.blocked, expected == "P0")
   }
 }

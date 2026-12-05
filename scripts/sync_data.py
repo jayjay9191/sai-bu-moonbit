@@ -227,7 +227,7 @@ def apply_verified_at(data: dict, names: list[str], today: str) -> list[str]:
 
 
 def check_moonbit(report: Report):
-    """MoonBit 官网：11 月轮截止是否公布。只报告，不更新 JSON。"""
+    """MoonBit 官网：核对当前月度轮次。只报告。"""
     report.add("MoonBit 黑客松官网 https://moonbitlang.github.io/Hackathon2026/")
     try:
         html = fetch("https://moonbitlang.github.io/Hackathon2026/")
@@ -243,10 +243,13 @@ def check_moonbit(report: Report):
     except Exception as e:
         report.fail(f"JS 包抓不到：{type(e).__name__}: {e}")
         return
-    if "以官方通知为准" in bundle:
-        report.unknown("11 月轮报名/验收截止仍写“以官方通知为准”，未公布具体日期")
+    match = re.search(r"本期为([一二三四五六七八九十]{1,3}月)赛[，,]([^。]{0,160})", bundle)
+    if not match:
+        report.unknown("官网当前赛期无法从正文确认，请对照组委会通知")
+    elif "以赛事官方通知为准" in match[2] or "以官方通知为准" in match[2]:
+        report.unknown(f"{match[1]}赛的报名与验收日期以官方通知为准")
     else:
-        report.add("  [需人工确认] 官网不再写“以官方通知为准”，11 月轮截止可能已公布，请人工打开官网确认")
+        report.add(f"  [需人工确认] {match[1]}赛官网正文：{match[2]}")
 
 
 def check_ugreen(report: Report, data: dict, dry_run: bool):

@@ -320,7 +320,7 @@ test "first-public review uses recorded dates for platforms and recognizes own e
     [qoder],
     date_to_days("2026-11-20"),
   )
-  assert_eq(options[0].reasons, ["台账已登记投稿，不重复规划"])
+  assert_eq(options[0].reasons, ["台账已登记投稿，不重复提交"])
 }
 
 ///|

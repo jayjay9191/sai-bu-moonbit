@@ -1,6 +1,11 @@
 ///|
 fn checked_rule(row : Competition) -> RowVerdict {
-  { competition: row.name, verified: true, reason: "", }
+  {
+    competition: row.name,
+    verified: true,
+    reason: "",
+    provenance: Some((Json(row).stringify(), date_to_days("2026-11-25"))),
+  }
 }
 
 ///|

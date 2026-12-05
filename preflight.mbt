@@ -109,6 +109,7 @@ pub struct RowVerdict {
   competition : String
   verified : Bool // 已核实且未过期
   reason : String // "" 表示已核实；否则写清原因
+  provenance : (String, Int32)? // 规则快照、北京时间审计日
 }
 
 ///|
@@ -158,7 +159,11 @@ fn tentative_deadline(text : String) -> Bool {
 fn closed_target(c : Competition) -> Bool {
   let raw = c.status.trim_start().to_owned()
   let mut status = raw
-  for subject in ["组委会", "主办方"] {
+  for
+    subject in [
+      "组委会公告", "组委会通知", "主办方公告", "主办方通知",
+      "组委会", "主办方", "通知",
+    ] {
     if raw.strip_prefix(subject) is Some(rest) {
       status = rest.trim_start(chars=":： \t\r\n\u{00a0}\u{3000}").to_owned()
       break
@@ -166,8 +171,13 @@ fn closed_target(c : Competition) -> Bool {
   }
   status == "已截止" ||
   [
+    "已截止（", "已截止(", "已截止，", "已截止 ", "停止接收作品",
+    "征集已结束", "报名与投稿通道已关闭", "投稿通道已关闭",
     "已经提前关闭投稿", "已提前关闭投稿", "投稿已关闭", "投稿已截止",
     "已关闭投稿", "已停止投稿", "赛事已取消", "比赛已取消", "该赛事已取消",
+    "暂停接收新稿", "作品提交入口已关闭", "作品征集已结束",
+    "已停止收件", "赛事取消，停止提交", "报名与作品提交均已结束",
+    "作品提交已经截止",
   ].any(marker => status.has_prefix(marker))
 }
 
@@ -211,41 +221,40 @@ fn row_verdict_for_stage(
   date : String,
   stage : String,
 ) -> RowVerdict {
+  let failed = {
+    competition: c.name,
+    verified: false,
+    reason: "",
+    provenance: None,
+  }
   let metadata = deadline_metadata_issue(c)
   if metadata != "" {
-    return { competition: c.name, verified: false, reason: metadata, }
+    return { ..failed, reason: metadata, }
   }
-  if date != "" &&
-    local_deadline_day(date, stage_deadline_second(date, stage)) < today {
-    return {
-      competition: c.name,
-      verified: false,
-      reason: "已过截止：" + date,
-    }
+  let clock = match stage_deadline_clock(date, stage) {
+    Ok(value) => value
+    Err(reason) => return { ..failed, reason, }
+  }
+  if date != "" && local_deadline_day(date, clock) < today {
+    return { ..failed, reason: "已过截止：" + date, }
   }
   let evidence = deadline_evidence_issue(c, stage)
   if evidence != "" {
-    return { competition: c.name, verified: false, reason: evidence, }
+    return { ..failed, reason: evidence, }
   }
   let verified = date_to_days(c.verified_at)
-  if verified < 0 {
-    return {
-      competition: c.name,
-      verified: false,
-      reason: "核验日期格式不对：" + c.verified_at,
-    }
+  if !is_valid_date(c.verified_at) {
+    return { ..failed, reason: "核验日期格式不对：" + c.verified_at, }
   }
   if verified > today {
     return {
-      competition: c.name,
-      verified: false,
+      ..failed,
       reason: "核验日期晚于审计日：" + c.verified_at,
     }
   }
   if today - verified > STALE_DAYS {
     return {
-      competition: c.name,
-      verified: false,
+      ..failed,
       reason: "核验过期：verified_at " +
       c.verified_at +
       " 距今 " +
@@ -253,7 +262,7 @@ fn row_verdict_for_stage(
       " 天（超过 30 天）",
     }
   }
-  { competition: c.name, verified: true, reason: "", }
+  { ..failed, verified: true, provenance: Some((Json(c).stringify(), today)), }
 }
 
 ///|
@@ -313,41 +322,199 @@ fn parse_clock(time : String) -> (Int32, String)? {
 }
 
 ///|
-fn utc_clock_label(text : String) -> Bool {
-  text == "UTC" ||
-  text.has_prefix("UTC ") ||
-  text.has_prefix("UTC:") ||
-  text.has_prefix("UTC)") ||
-  text.has_prefix("UTC）")
+fn zero_zone_label(text : String) -> String? {
+  for label in ["UTC", "GMT"] {
+    if text.strip_prefix(label) is Some(rest) &&
+      !rest.iter().next().map(c => c.is_ascii_alphabetic()).unwrap_or(false) {
+      return Some(rest.to_owned())
+    }
+  }
+  None
 }
 
 ///|
-// Returns Beijing seconds from midnight on the recorded source date.
-// A UTC time can therefore land on the next Beijing date.
-fn stage_deadline_second(date : String, stage : String) -> Int32? {
-  guard deadline_date_and_suffix(stage) is Some((stated, suffix)) &&
-    stated == date else {
+// The offset is local source time minus UTC, in seconds.
+fn numeric_zone_shift(text : String) -> (Int32, String)? {
+  let sign = if text.has_prefix("+") { 1 } else { -1 }
+  let digits = text.clamped_view(start=1).to_owned()
+  guard digits.length() >= 4 &&
+    take_clock_number(digits.clamped_view(end=2).to_owned()) is Some((hour, "")) else {
     return None
   }
-  let mut time = suffix
+  let tail = digits.clamped_view(start=2).to_owned()
+  let tail = tail.strip_prefix(":").map(s => s.to_owned()).unwrap_or(tail)
+  guard take_clock_number(tail.clamped_view(end=2).to_owned())
+    is Some((minute, "")) &&
+    tail.length() >= 2 &&
+    hour <= 14 &&
+    minute < 60 &&
+    (hour != 14 || minute == 0) else {
+    return None
+  }
+  let rest = tail.clamped_view(start=2).to_owned()
+  if rest
+    .iter()
+    .next()
+    .map(c => c.is_ascii_digit() || c == ':')
+    .unwrap_or(false) {
+    return None
+  }
+  Some((sign * (hour * 3600 + minute * 60), rest))
+}
+
+///|
+const DEADLINE_ZONE_SEPARATORS = "（()） \t\r\n\u{00a0}\u{3000}，,"
+
+///|
+fn take_deadline_zone(text : String) -> Result[(Int32, String)?, Unit] {
+  let labelled = zero_zone_label(text)
+  let raw = labelled.unwrap_or(text).trim_start().to_owned()
+  if raw.has_prefix("+") || raw.has_prefix("-") {
+    guard numeric_zone_shift(raw) is Some(value) else { return Err(()) }
+    return Ok(Some(value))
+  }
+  if labelled is Some(rest) {
+    return Ok(Some((0, rest)))
+  }
+  if text.strip_prefix("北京时间") is Some(rest) {
+    return Ok(Some((28800, rest.to_owned())))
+  }
+  if text.has_prefix("Z") || text.has_prefix("z") {
+    let rest = text.clamped_view(start=1).to_owned()
+    if rest.is_empty() ||
+      rest
+      .iter()
+      .next()
+      .map(c => DEADLINE_ZONE_SEPARATORS.contains_char(c))
+      .unwrap_or(false) {
+      return Ok(Some((0, rest)))
+    }
+  }
+  Ok(None)
+}
+
+///|
+priv struct DeadlineClock {
+  milliseconds : Int32
+  sub_millisecond : Bool
+  end_of_source_day : Bool
+}
+
+///|
+// Keep the fractional boundary exact for an integer-millisecond audit clock.
+fn deadline_reached(clock : DeadlineClock, elapsed : Int64) -> Bool {
+  let limit = clock.milliseconds.to_int64()
+  elapsed > limit || (elapsed == limit && !clock.sub_millisecond)
+}
+
+///|
+// A date with a malformed or unknown explicit clock is distinct from a date-only rule.
+fn stage_deadline_clock(
+  date : String,
+  stage : String,
+) -> Result[DeadlineClock?, String] {
+  guard deadline_date_and_suffix(stage) is Some((stated, suffix)) &&
+    stated == date else {
+    return Ok(None)
+  }
+  let iso = suffix.has_prefix("T") || suffix.has_prefix("t")
+  let error = "截止时刻或时区无效：" + stage
+  let mut time = (if iso {
+      suffix.clamped_view(start=1).to_owned()
+    } else {
+      suffix
+    })
     .replace_all(old="：", new=":")
     .trim_start(chars="（( \t\n\r\u{00a0}\u{3000}")
     .to_owned()
-  let prefix_utc = utc_clock_label(time)
-  if prefix_utc {
-    time = time.clamped_view(start=3).trim_start(chars=": \t").to_owned()
+  let mut prefix_zone : Int32? = None
+  if zero_zone_label(time) is Some(rest) {
+    prefix_zone = Some(0)
+    time = rest.trim_start(chars=": \t").to_owned()
   } else if time.strip_prefix("北京时间") is Some(rest) {
+    prefix_zone = Some(28800)
     time = rest.trim_start(chars=":（( \t\n\r\u{00a0}\u{3000}").to_owned()
   }
-  guard parse_clock(time) is Some((seconds, tail)) else { return None }
-  let tail = tail.trim_start(chars="（( \t").to_owned()
-  let utc = prefix_utc || utc_clock_label(tail) || tail == "Z"
-  Some(seconds + (if utc { 28800 } else { 0 }))
+  let explicit = iso ||
+    prefix_zone is Some(_) ||
+    time.has_prefix("零点") ||
+    time.iter().next().map(c => c.is_ascii_digit()).unwrap_or(false)
+  if !explicit {
+    return Ok(None)
+  }
+  guard parse_clock(time) is Some((seconds, suffix)) else { return Err(error) }
+  let mut rest = suffix
+  let mut milliseconds = 0
+  let mut sub_millisecond = false
+  if iso && rest.strip_prefix(".") is Some(fraction) {
+    let clock_digits = time
+      .iter()
+      .take_while(c => c.is_ascii_digit() || c == ':')
+    let digits = fraction.iter().take_while(c => c.is_ascii_digit()).to_array()
+    if digits.is_empty() || clock_digits.filter(c => c == ':').count() != 2 {
+      return Err(error)
+    }
+    for i in 0..<digits.length() {
+      let value = digit_value(digits[i])
+      if i < 3 {
+        milliseconds += value * [100, 10, 1][i]
+      } else if value != 0 {
+        sub_millisecond = true
+      }
+    }
+    if seconds == 86400 && (milliseconds != 0 || sub_millisecond) {
+      return Err(error)
+    }
+    rest = fraction.clamped_view(start=digits.length()).to_owned()
+  }
+  let mut zone = prefix_zone
+  let mut seen_suffix_zone = false
+  while true {
+    let tail = rest.trim_start(chars=DEADLINE_ZONE_SEPARATORS).to_owned()
+    match take_deadline_zone(tail) {
+      Err(_) => return Err(error)
+      Ok(Some((shift, suffix))) => {
+        if zone is Some(previous) && previous != shift {
+          return Err(error)
+        }
+        zone = Some(shift)
+        seen_suffix_zone = true
+        rest = suffix
+      }
+      Ok(None) => {
+        if !seen_suffix_zone &&
+          (
+            iso ||
+            tail
+            .iter()
+            .next()
+            .map(c => c.is_ascii_alphabetic() || c == ':')
+            .unwrap_or(false)
+          ) {
+          return Err(error)
+        }
+        break
+      }
+    }
+  }
+  let shift = zone.unwrap_or(28800)
+  Ok(
+    Some({
+      milliseconds: (seconds + 28800 - shift) * 1000 + milliseconds,
+      sub_millisecond,
+      end_of_source_day: !iso && shift == 28800 && seconds == 86400,
+    }),
+  )
 }
 
 ///|
-fn local_deadline_day(date : String, cutoff : Int32?) -> Int32 {
-  date_to_days(date) + (if cutoff.unwrap_or(0) > 86400 { 1 } else { 0 })
+fn local_deadline_day(date : String, clock : DeadlineClock?) -> Int32 {
+  let day = date_to_days(date)
+  guard clock is Some(value) && !value.end_of_source_day else { return day }
+  let milliseconds = value.milliseconds
+  day +
+  milliseconds / 86400000 -
+  (if milliseconds < 0 && milliseconds % 86400000 != 0 { 1 } else { 0 })
 }
 
 ///|
@@ -360,9 +527,9 @@ pub fn row_verdict_at(c : Competition, now_ms : UInt64) -> RowVerdict {
   let elapsed = prior_days * 86400000L +
     (beijing_ms % 86400000UL).to_int().to_int64()
   if row.verified &&
-    stage_deadline_second(c.deadline_date, primary_deadline_text(c))
-    is Some(cutoff) &&
-    elapsed >= cutoff.to_int64() * 1000L {
+    stage_deadline_clock(c.deadline_date, primary_deadline_text(c))
+    is Ok(Some(cutoff)) &&
+    deadline_reached(cutoff, elapsed) {
     { ..row, verified: false, reason: "已过截止：" + c.deadline, }
   } else {
     row
@@ -389,6 +556,9 @@ pub fn certify_pack(
       comp.name,
     )
   }
+  if work.submitted_to.any(name => same_entry(name, comp.name)) {
+    reasons.push("台账已登记投稿，不重复提交")
+  }
   let scope = scope_issue(work, comp)
   if scope != "" {
     reasons.push(scope)
@@ -397,6 +567,14 @@ pub fn certify_pack(
     reasons.push("P0 冲突：" + message)
   }
   if comp.requires_first_publish {
+    if row.provenance is Some((_, audited_day)) &&
+      is_valid_date(work.first_public_date) &&
+      date_to_days(work.first_public_date) > audited_day {
+      reasons.push(
+        "首次发布待核实：首次公开日期晚于审计日 " +
+        work.first_public_date,
+      )
+    }
     let (level, reason) = first_publish_decision(work, comp)
     if level == "P1" {
       reasons.push(reason)
@@ -422,11 +600,18 @@ pub fn certify_pack(
   if !row.verified {
     reasons.push("数据未核实/已过期，拒绝认证：" + row.reason)
   } else {
+    if !(row.provenance is Some((rule, _)) && rule == Json(comp).stringify()) {
+      reasons.push("核验记录与当前规则版本不符，须重新核验")
+    }
     let metadata = deadline_metadata_issue(comp)
     if metadata != "" {
       reasons.push(metadata)
     }
-    let evidence = deadline_evidence_issue(comp, primary_deadline_text(comp))
+    let primary = primary_deadline_text(comp)
+    if stage_deadline_clock(comp.deadline_date, primary) is Err(reason) {
+      reasons.push(reason)
+    }
+    let evidence = deadline_evidence_issue(comp, primary)
     if evidence != "" {
       reasons.push(evidence)
     }
@@ -466,6 +651,7 @@ pub fn preflight(
     if names.get(canonical_entry(comp.name)).unwrap_or(0) > 1 {
       {
         competition: comp.name,
+        provenance: None,
         verified: false,
         reason: "同一赛事有多条台账规则，须先核对：" +
         comp.name,

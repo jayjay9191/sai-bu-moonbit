@@ -67,6 +67,8 @@ fn deadline_date_and_suffix(segment : String) -> (String, String)? {
     (
       suffix.is_empty() ||
       (suffix.iter().next() is Some(c) && c.is_whitespace()) ||
+      suffix.has_prefix("T") ||
+      suffix.has_prefix("t") ||
       suffix.has_prefix("（") ||
       suffix.has_prefix("(")
     ) {
@@ -145,16 +147,16 @@ pub fn deadline_calendar(
   }
   let today = date_to_days(as_of)
   let stamp = as_of.replace_all(old="-", new="") + "T000000Z"
-  let stages : Array[(Int32, String, Int32?, Competition)] = []
+  let stages : Array[(Int32, String, DeadlineClock?, Competition)] = []
   for comp in comps {
     for (date, deadline) in recorded_deadline_stages(comp) {
-      let cutoff = stage_deadline_second(date, deadline)
-      let local_day = local_deadline_day(date, cutoff)
+      guard stage_deadline_clock(date, deadline) is Ok(clock) else { continue }
+      let local_day = local_deadline_day(date, clock)
       if days is Some(limit) && local_day - today >= limit {
         continue
       }
       if row_verdict_for_stage(comp, today, date, deadline).verified {
-        stages.push((local_day, date, cutoff, comp))
+        stages.push((local_day, date, clock, comp))
       }
     }
   }
@@ -213,8 +215,11 @@ pub fn deadline_calendar(
     }
     for offset in alarms {
       let alarm_day = local_day - offset
-      let alarm_second = (alarm_day - date_to_days(stage_date)) * 86400 + 32400
-      if alarm_day < today || (cutoff is Some(limit) && alarm_second >= limit) {
+      let alarm_offset = (alarm_day - date_to_days(stage_date)).to_int64() *
+        86400000L +
+        32400000L
+      if alarm_day < today ||
+        (cutoff is Some(limit) && deadline_reached(limit, alarm_offset)) {
         continue
       }
       let (year, month, day) = civil_from_days(alarm_day)

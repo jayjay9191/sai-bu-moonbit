@@ -405,6 +405,7 @@ pub struct RowVerdict {
   competition : String
   verified : Bool
   reason : String
+  provenance : (String, Int32)?
 }
 
 pub(all) struct RuleAudit {
